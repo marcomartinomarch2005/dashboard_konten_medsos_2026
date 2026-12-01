@@ -111,6 +111,7 @@ function findRowIndexById_(id) {
 function doGet(e) {
   try {
     if (!authorizeRequest_(e)) return jsonOutput_({ error: 'unauthorized' });
+    if (e.parameter && e.parameter.action === 'stats') return jsonOutput_(readStats_());
     var rows = readAllRows_();
     rows.sort(function (a, b) {
       return (a.fields.tanggal || '').localeCompare(b.fields.tanggal || '');
@@ -269,4 +270,282 @@ function laporanMingguan() {
     '⚠️ Belum dikerjakan: ' + counts.Draft;
 
   sendTelegram_(msg);
+}
+
+// ══════════════════════════════════════════════════════════════
+// STATISTIK REPLIZ — sinkron harian ke Sheets untuk tab "Statistik" dashboard
+// Lihat SETUP.md bagian 7. Script Properties:
+//   REPLIZ_ACCESS_KEY, REPLIZ_SECRET_KEY  (wajib; Repliz → Settings → Public API)
+//   REPLIZ_ACCOUNT_IDS  (opsional, dipisah koma; default: akun bernama "POM di Jayapura")
+//   STATS_DAYS          (opsional, default 45: rentang hari postingan yang diperbarui)
+// Daftar & statistik konten Repliz butuh paket Gold; statistik akun cukup Standard.
+// ══════════════════════════════════════════════════════════════
+
+var REPLIZ_BASE = 'https://api.repliz.com/public';
+var TZ_WIT = 'Asia/Jayapura';
+var STAT_TAB = 'statistik', STAT_AKUN_TAB = 'statistik_akun', STAT_HARIAN_TAB = 'statistik_harian';
+var STAT_COLS = ['content_id', 'platform', 'account_id', 'tanggal', 'waktu', 'url', 'teks', 'jenis',
+  'views', 'reach', 'like', 'comment', 'share', 'saved', 'interaksi', 'avg_watch', 'skip_rate', 'full_watch',
+  'retensi', 'kode', 'kode_manual', 'status_data', 'diperbarui'];
+var AKUN_COLS = ['tanggal', 'platform', 'account_id', 'nama', 'pengikut', 'reach_30', 'views_30', 'interaksi_30', 'follow_bersih_30', 'catatan'];
+var HARIAN_COLS = ['tanggal', 'platform', 'reach', 'views'];
+
+function replizHeaders_() {
+  var ak = cfg_('REPLIZ_ACCESS_KEY'), sk = cfg_('REPLIZ_SECRET_KEY');
+  if (!ak || !sk) throw new Error('REPLIZ_ACCESS_KEY / REPLIZ_SECRET_KEY belum diisi di Script Properties.');
+  return { Authorization: 'Basic ' + Utilities.base64Encode(ak + ':' + sk), Accept: 'application/json' };
+}
+function replizGet_(path) {
+  var res = UrlFetchApp.fetch(REPLIZ_BASE + path, { headers: replizHeaders_(), muteHttpExceptions: true });
+  var code = res.getResponseCode(), body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (err) { body = {}; }
+  return { code: code, body: body };
+}
+function num_(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+function witDate_(iso) { return Utilities.formatDate(new Date(iso), TZ_WIT, 'yyyy-MM-dd'); }
+
+function statSheet_(name, cols) {
+  var ss = SpreadsheetApp.openById(SHEET_ID_());
+  var sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, cols.length).setValues([cols]); sh.setFrozenRows(1); }
+  return sh;
+}
+function readTab_(name, cols) {
+  var sh = statSheet_(name, cols), v = sh.getDataRange().getValues();
+  if (v.length < 2) return [];
+  var head = v[0];
+  return v.slice(1).filter(function (r) { return r.join('') !== ''; }).map(function (r) {
+    var o = {};
+    head.forEach(function (h, i) {
+      var x = r[i];
+      if (x instanceof Date) x = Utilities.formatDate(x, TZ_WIT, (h === 'diperbarui' || h === 'waktu') ? "yyyy-MM-dd'T'HH:mm:ss" : 'yyyy-MM-dd');
+      o[h] = x;
+    });
+    return o;
+  });
+}
+function writeTab_(name, cols, objs) {
+  var sh = statSheet_(name, cols);
+  sh.getRange(1, 1, 1, cols.length).setValues([cols]);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(sh.getLastColumn(), cols.length)).clearContent();
+  if (!objs.length) return;
+  var rows = objs.map(function (o) { return cols.map(function (c) { return (o[c] === undefined || o[c] === null) ? '' : o[c]; }); });
+  var rng = sh.getRange(2, 1, rows.length, cols.length);
+  rng.setNumberFormat('@');                       // simpan apa adanya (tanggal tetap teks yyyy-MM-dd)
+  rng.setValues(rows);
+}
+
+// --- Normalisasi respons Repliz per platform (bentuk respons dicek 1 Des 2026) ---
+function normPost_(platform, s) {
+  s = s || {};
+  var ins = s.insight || {}, vid = ins.video || {};
+  var o = {
+    views: num_(s.views || ins.views), reach: num_(s.reach || ins.reach),
+    like: num_(s.like), comment: num_(s.comment), share: num_(s.share),
+    saved: num_(s.saved || s.favourite), jenis: s.mediaProductType || '',
+    avg_watch: num_(s.averageWatchTime || s.averageWatched || vid.averageWatchTime || ins.averageViewDuration),
+    skip_rate: num_(s.skipRate), full_watch: num_(s.fullWatchedRate), retensi: ''
+  };
+  if (platform === 'facebook' && !s.like && ins.reaction) o.like = num_(ins.reaction);
+  var ret = s.retention || vid.retention;
+  if (ret && ret.length) {
+    var pts = ret.map(function (r) { return [num_(r.second), Math.round(num_(r.percentage) * 1000) / 1000]; })
+      .sort(function (a, b) { return a[0] - b[0]; }).slice(0, 90);
+    o.retensi = JSON.stringify(pts);
+  }
+  o.interaksi = o.like + o.comment + o.share + o.saved;
+  return o;
+}
+function normAkun_(platform, s) {
+  s = s || {};
+  var sm = s.summary || {};
+  var o = { pengikut: num_(s.followersCount || s.subscribersCount), reach_30: 0, views_30: 0, interaksi_30: 0, follow_bersih_30: '', catatan: '' };
+  if (platform === 'instagram') {
+    o.reach_30 = num_(s.reach); o.views_30 = num_(s.views); o.interaksi_30 = num_(s.totalInteractions);
+    if (s.newFollows !== undefined) o.follow_bersih_30 = num_(s.newFollows) - num_(s.unfollows);
+  } else if (platform === 'facebook') {
+    o.reach_30 = num_(sm.reach); o.views_30 = num_(sm.views); o.interaksi_30 = num_(sm.engagement);
+    if (sm.reach || sm.views) o.follow_bersih_30 = num_(sm.newFollows) - num_(sm.unfollows);
+    else o.catatan = 'Insight Facebook kosong: sambung ulang Page di Repliz (izin read_insights).';
+  } else if (platform === 'tiktok') {
+    var ms = s.metrics || [];
+    ms.forEach(function (m) { o.views_30 += num_(m.videoViews); o.interaksi_30 += num_(m.likes) + num_(m.comments) + num_(m.shares); });
+    var urut = ms.filter(function (m) { return num_(m.followersCount) > 0; })   // hari tanpa data bernilai 0
+      .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    if (urut.length > 1) o.follow_bersih_30 = num_(urut[urut.length - 1].followersCount) - num_(urut[0].followersCount);
+  } else if (platform === 'youtube') {
+    o.views_30 = num_(sm.views); o.interaksi_30 = num_(sm.likes) + num_(sm.comments) + num_(sm.shares);
+    if (sm.subscribersGained !== undefined) o.follow_bersih_30 = num_(sm.subscribersGained) - num_(sm.subscribersLost);
+  }
+  return o;
+}
+function harian_(platform, s) {
+  return (s.metrics || []).map(function (m) {
+    var d = String(m.date || '').slice(0, 10);
+    if (/T\d{2}:/.test(String(m.date))) d = witDate_(String(m.date).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+    return { tanggal: d, platform: platform, reach: num_(m.reach), views: num_(m.views || m.videoViews) };
+  }).filter(function (r) { return /^\d{4}-\d{2}-\d{2}$/.test(r.tanggal); });
+}
+
+// --- Pencocokan postingan ↔ baris kalender (kode K-JPR) ---
+// Kandidat: platform cocok, tayang di tanggal rencana atau H+1, dan judul kalender berbagi kata dengan caption.
+// Kolom kode_manual di tab statistik selalu menang (isi untuk mengoreksi pencocokan otomatis).
+var STOP_ = ' yang dan untuk dengan dari pada atau sudah belum kalau bukan dulu juga tidak tema kamu kita kitorang lebih saat ini itu ';
+function kata_(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)
+    .filter(function (w) { return w.length >= 4 && STOP_.indexOf(' ' + w + ' ') === -1; });
+}
+function kodeDari_(row) {
+  var re = /K-JPR-\d{4}-\d{2}-M?\d+/;
+  var m = String(row.id).match(re) || String(row.fields.catatan || '').match(re);
+  return m ? m[0] : '';
+}
+var PF_NAMA_ = { instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok', youtube: 'youtube' };
+function cocokkan_(posts, rows) {
+  var kandidat = [];
+  rows.forEach(function (r) {
+    var kode = kodeDari_(r), f = r.fields;
+    if (!kode || !f.tanggal) return;
+    var pfs = String(f.platform || '').toLowerCase();
+    var kj = kata_(f.judul);
+    posts.forEach(function (p, i) {
+      if (pfs.indexOf(p.platform) === -1) return;
+      var selisih = Math.round((new Date(p.tanggal + 'T00:00:00Z') - new Date(f.tanggal + 'T00:00:00Z')) / 864e5);
+      if (selisih < 0 || selisih > 1) return;
+      var kt = ' ' + kata_(p.teks).join(' ') + ' ';
+      var skor = kj.filter(function (w) { return kt.indexOf(' ' + w + ' ') !== -1; }).length;
+      var sehari = posts.filter(function (q) { return q.platform === p.platform && q.tanggal === f.tanggal; }).length;
+      if (skor >= 2 || (skor >= 1 && selisih === 0 && sehari === 1)) kandidat.push({ i: i, kode: kode, skor: skor - selisih * 0.5 });
+    });
+  });
+  kandidat.sort(function (a, b) { return b.skor - a.skor; });
+  var pakai = {};
+  kandidat.forEach(function (k) { if (pakai[k.i] === undefined) pakai[k.i] = k.kode; });
+  posts.forEach(function (p, i) { p.kode = pakai[i] || ''; });
+}
+
+/** Jalankan harian (trigger) atau manual dari editor Apps Script. */
+function syncRepliz() {
+  var catatan = [], now = new Date();
+  var hari = Number(cfg_('STATS_DAYS') || 45), batas = new Date(now.getTime() - hari * 864e5);
+  var akunRes = replizGet_('/account?page=1&limit=100');
+  if (akunRes.code !== 200) throw new Error('Repliz /account gagal (' + akunRes.code + '): ' + (akunRes.body.message || ''));
+  var ids = String(cfg_('REPLIZ_ACCOUNT_IDS') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  var akun = (akunRes.body.docs || []).filter(function (a) {
+    return a.isConnected && PF_NAMA_[a.type] && (ids.length ? ids.indexOf(a._id) !== -1 : /POM di Jayapura/i.test(a.name || ''));
+  });
+
+  var lama = {};
+  readTab_(STAT_TAB, STAT_COLS).forEach(function (r) { lama[r.content_id] = r; });
+  var posts = [], snap = [], harian = [], today = Utilities.formatDate(now, TZ_WIT, 'yyyy-MM-dd');
+  var stamp = Utilities.formatDate(now, TZ_WIT, "yyyy-MM-dd'T'HH:mm:ss");
+
+  akun.forEach(function (a) {
+    var pf = a.type;
+    // statistik akun
+    var st = replizGet_('/account/' + a._id + '/statistic');
+    if (st.code === 200) {
+      var na = normAkun_(pf, st.body);
+      snap.push(Object.assign({ tanggal: today, platform: pf, account_id: a._id, nama: a.name }, na));
+      if (na.catatan) catatan.push(na.catatan);
+      harian = harian.concat(harian_(pf, st.body));
+    } else {
+      catatan.push(pf + ': statistik akun gagal (' + st.code + ') ' + (st.body.message || ''));
+    }
+
+    // daftar konten yang sudah tayang (paket Gold)
+    var token = '', halaman = 0, daftar = [];
+    while (halaman < 6) {
+      var q = '/content?accountId=' + a._id + (pf === 'instagram' ? '&type=media' : '') + (token ? '&nextToken=' + encodeURIComponent(token) : '');
+      var cr = replizGet_(q);
+      if (cr.code !== 200) {
+        catatan.push(pf + ': daftar konten ditolak (' + cr.code + ') ' + (cr.body.message || '') + (cr.code === 403 ? ' — cek paket Repliz (butuh Gold).' : ''));
+        break;
+      }
+      var docs = cr.body.docs || [], habis = false;
+      docs.forEach(function (d) { if (new Date(d.createdAt) >= batas) daftar.push(d); else habis = true; });
+      token = cr.body.nextToken || '';
+      halaman++;
+      if (habis || !token) break;
+    }
+
+    // statistik per konten, paralel per 15 permintaan
+    for (var i = 0; i < daftar.length; i += 15) {
+      var grup = daftar.slice(i, i + 15);
+      var resps = UrlFetchApp.fetchAll(grup.map(function (d) {
+        return { url: REPLIZ_BASE + '/content/' + encodeURIComponent(d.id) + '/statistic?accountId=' + a._id, headers: replizHeaders_(), muteHttpExceptions: true };
+      }));
+      grup.forEach(function (d, j) {
+        var code = resps[j].getResponseCode(), body = {};
+        try { body = JSON.parse(resps[j].getContentText() || '{}'); } catch (err) { body = {}; }
+        var n = code === 200 ? normPost_(pf, body) : normPost_(pf, {});
+        var status = code === 200 ? 'ok' : (/read_insights/.test(body.message || '') ? 'izin insight FB belum ada' : 'gagal ' + code);
+        var prev = lama[d.id] || {};
+        if (code !== 200 && String(prev.status_data).indexOf('ok') === 0) { n = prev; status = 'ok (data terakhir)'; }   // jangan timpa angka lama dengan nol
+        if (/read_insights/.test(body.message || '')) catatan.push('facebook: insight postingan butuh izin read_insights — sambung ulang Page di Repliz.');
+        posts.push(Object.assign({}, n, {
+          content_id: d.id, platform: pf, account_id: a._id, tanggal: witDate_(d.createdAt),
+          waktu: Utilities.formatDate(new Date(d.createdAt), TZ_WIT, "yyyy-MM-dd'T'HH:mm:ss"),
+          url: d.url || '', teks: String(d.description || d.title || '').replace(/\s+/g, ' ').slice(0, 220),
+          jenis: n.jenis || d.type || '', kode_manual: prev.kode_manual || '', status_data: status, diperbarui: stamp
+        }));
+      });
+    }
+  });
+
+  // postingan di luar rentang tetap disimpan dengan angka terakhirnya
+  var baru = {};
+  posts.forEach(function (p) { baru[p.content_id] = true; });
+  Object.keys(lama).forEach(function (id) { if (!baru[id]) posts.push(lama[id]); });
+
+  cocokkan_(posts, readAllRows_());
+  posts.sort(function (a, b) { return String(b.waktu).localeCompare(String(a.waktu)); });
+  writeTab_(STAT_TAB, STAT_COLS, posts);
+
+  // snapshot akun: satu baris per platform per hari (riwayat untuk tren pengikut)
+  var riwayat = readTab_(STAT_AKUN_TAB, AKUN_COLS).filter(function (r) { return r.tanggal !== today; });
+  writeTab_(STAT_AKUN_TAB, AKUN_COLS, riwayat.concat(snap));
+
+  // metrik harian: digabung dengan kunci tanggal+platform
+  var peta = {};
+  readTab_(STAT_HARIAN_TAB, HARIAN_COLS).concat(harian).forEach(function (r) { peta[r.tanggal + '|' + r.platform] = r; });
+  writeTab_(STAT_HARIAN_TAB, HARIAN_COLS, Object.keys(peta).sort().map(function (k) { return peta[k]; }));
+
+  var unik = catatan.filter(function (c, i) { return catatan.indexOf(c) === i; });
+  PropertiesService.getScriptProperties().setProperties({ STATS_LAST_SYNC: stamp, STATS_LAST_NOTE: unik.join(' | ').slice(0, 900) });
+  Logger.log('syncRepliz: ' + akun.length + ' akun, ' + posts.length + ' postingan. ' + unik.join(' | '));
+  return { akun: akun.length, postingan: posts.length, catatan: unik };
+}
+
+/** Data untuk tab Statistik dashboard (GET ?action=stats). */
+function readStats_() {
+  var posts = readTab_(STAT_TAB, STAT_COLS).map(function (p) {
+    ['views', 'reach', 'like', 'comment', 'share', 'saved', 'interaksi', 'avg_watch', 'skip_rate', 'full_watch'].forEach(function (k) { p[k] = num_(p[k]); });
+    p.kode = p.kode_manual || p.kode;
+    return p;
+  });
+  var akun = readTab_(STAT_AKUN_TAB, AKUN_COLS);
+  var terakhir = {};
+  akun.forEach(function (r) { if (!terakhir[r.platform] || r.tanggal > terakhir[r.platform].tanggal) terakhir[r.platform] = r; });
+  var accounts = Object.keys(terakhir).map(function (pf) {
+    var r = terakhir[pf];
+    var batas = Utilities.formatDate(new Date(new Date(r.tanggal + 'T00:00:00Z').getTime() - 30 * 864e5), 'UTC', 'yyyy-MM-dd');
+    var dulu = akun.filter(function (x) { return x.platform === pf && x.tanggal >= batas; })
+      .sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)); })[0];
+    var o = {};
+    AKUN_COLS.forEach(function (c) { o[c] = r[c]; });
+    ['pengikut', 'reach_30', 'views_30', 'interaksi_30'].forEach(function (k) { o[k] = num_(o[k]); });
+    o.follow_bersih_30 = (o.follow_bersih_30 === '' || o.follow_bersih_30 === undefined)
+      ? (dulu && dulu.tanggal !== r.tanggal ? num_(r.pengikut) - num_(dulu.pengikut) : null)
+      : num_(o.follow_bersih_30);
+    return o;
+  });
+  var daily = readTab_(STAT_HARIAN_TAB, HARIAN_COLS).map(function (d) { return { tanggal: d.tanggal, platform: d.platform, reach: num_(d.reach), views: num_(d.views) }; });
+  return { posts: posts, accounts: accounts, daily: daily, sync: { time: cfg_('STATS_LAST_SYNC') || '', note: cfg_('STATS_LAST_NOTE') || '' } };
+}
+
+/** Jalankan SEKALI dari editor Apps Script: pasang trigger harian 06.00 WIT untuk syncRepliz. */
+function pasangTriggerStatistik() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncRepliz') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncRepliz').timeBased().everyDays(1).atHour(6).inTimezone(TZ_WIT).create();
 }

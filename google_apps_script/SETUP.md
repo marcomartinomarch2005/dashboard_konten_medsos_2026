@@ -129,6 +129,48 @@ API berikutnya (sesi yang sedang berjalan akan mentok begitu mereka refresh/relo
 
 ---
 
+## 7. Statistik postingan dari Repliz (tab "📊 Statistik" di dashboard)
+
+Ditambahkan 1 Desember 2026. Apps Script menarik statistik dari **Repliz Public API** tiap pagi,
+menyimpannya ke tiga tab baru di Sheet yang sama, lalu dashboard membacanya lewat `?action=stats`.
+
+| Tab (dibuat otomatis) | Isi |
+|---|---|
+| `statistik` | satu baris per postingan per platform: views, reach, like, komentar, share, simpan, rata-rata ditonton, skip rate, retensi (TikTok/FB video), `kode` K-JPR hasil cocok otomatis, **`kode_manual`** (isi manual untuk mengoreksi; selalu menang) |
+| `statistik_akun` | snapshot harian per akun: pengikut, reach/views/interaksi 30 hari |
+| `statistik_harian` | metrik harian per platform (IG/FB reach, TikTok/YouTube views) untuk grafik tren |
+
+**Langkah owner (sekali saja):**
+
+1. **Cek paket Repliz.** Daftar & statistik **per postingan** butuh paket **Gold** ke atas; statistik per
+   akun cukup Standard. Tanpa Gold, tab Statistik tetap menampilkan kartu akun dan tren harian, dan
+   catatan di dashboard menyebut endpoint konten ditolak.
+2. **Buat key API:** Repliz → Settings → **Public API** → salin *Access Key* dan *Secret Key*.
+3. **Script Properties** (Apps Script → ⚙️ Project Settings → Script Properties), tambahkan:
+   - `REPLIZ_ACCESS_KEY` = access key
+   - `REPLIZ_SECRET_KEY` = secret key
+   - opsional `REPLIZ_ACCOUNT_IDS` = `6aeab82bfc43f81b78543e87,6aeab88dfc43f81b78543f51,6aeab86afc43f81b78543f0f,6aeab8aefc43f81b78543f89`
+     (IG, FB, TikTok, YouTube BBPOM Jayapura). Kalau kosong, akun dipilih otomatis dari nama "POM di Jayapura".
+   - opsional `STATS_DAYS` = jumlah hari ke belakang yang diperbarui tiap sinkron (default `45`).
+   Key **jangan** ditulis di kode, chat, atau repo.
+4. **Sambung ulang Facebook Page di Repliz.** Page yang tersambung sebelum 13 Nov 2026 belum memberi izin
+   `read_insights`, sehingga views/reach Facebook kosong (sudah terlihat pada uji 1 Des).
+5. **Tempel `Code.gs` terbaru** ke editor Apps Script → Save.
+6. Pilih fungsi **`syncRepliz`** → ▶ Run (izinkan akses UrlFetch & Sheets bila diminta). Cek tab
+   `statistik` terisi dan lihat log di *Executions*.
+7. Pilih fungsi **`pasangTriggerStatistik`** → ▶ Run **sekali** → trigger harian 06.00 WIT terpasang.
+8. **Deploy ulang Web App** (Deploy → Manage deployments → ✏️ → Version: *New version* → Deploy).
+   URL tetap sama, jadi `index.html` tidak perlu diubah.
+
+**Catatan:**
+- Postingan dicocokkan ke baris kalender kalau platform sama, tayang di tanggal rencana atau H+1, dan
+  judul kalender berbagi kata dengan caption. Postingan lain tampil sebagai "di luar kalender".
+  Koreksi lewat kolom `kode_manual` di tab `statistik` (nilainya dipertahankan saat sinkron berikutnya).
+- Kalau satu postingan gagal diambil (mis. izin FB), angka terakhir yang sudah tersimpan tidak ditimpa nol.
+- Angka IG/FB baru stabil ±24 jam setelah tayang; Repliz menyimpan cache statistik 15 menit.
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:
