@@ -11,10 +11,11 @@ ikuti urutan ini.
 1. Buka [sheets.google.com](https://sheets.google.com) → Blank spreadsheet
 2. Ganti nama file jadi `konten_kalender_bpom_jayapura`
 3. Ganti nama tab pertama (kanan-klik tab "Sheet1" di bawah) jadi `konten_kalender`
-4. Isi baris pertama (header) persis seperti ini, kolom A–I:
+4. Isi baris pertama (header) persis seperti ini, kolom A–J:
    ```
-   id | judul | tanggal | format | platform | status | catatan | tanggal_asal | drive_folder_url
+   id | judul | tanggal | format | platform | status | catatan | tanggal_asal | drive_folder_url | link_publikasi
    ```
+   (Kolom `link_publikasi` ditambahkan otomatis oleh `Code.gs` kalau belum ada, lihat §8.)
 5. Import data lama: **File → Import → Upload** → pilih `google_apps_script/konten_kalender_export.csv`
    (ada di folder ini, hasil migrasi dari Airtable — 55 record, Mei–Agustus 2026)
    - Import location: **Replace current sheet** (biar header tidak dobel — cek ulang header setelah import)
@@ -168,6 +169,35 @@ menyimpannya ke tiga tab baru di Sheet yang sama, lalu dashboard membacanya lewa
   Koreksi lewat kolom `kode_manual` di tab `statistik` (nilainya dipertahankan saat sinkron berikutnya).
 - Kalau satu postingan gagal diambil (mis. izin FB), angka terakhir yang sudah tersimpan tidak ditimpa nol.
 - Angka IG/FB baru stabil ±24 jam setelah tayang; Repliz menyimpan cache statistik 15 menit.
+
+---
+
+## 8. Link publikasi per platform (chip platform yang bisa diklik)
+
+Chip platform di Tabel dan panel Kalender menjadi link ke postingannya. Ada dua sumber link:
+
+- **Otomatis:** kolom `url` di tab `statistik` (hasil `syncRepliz`, §7). Postingan dihubungkan ke baris
+  kalender lewat kode K-JPR di kolom `id` atau `catatan`. Untuk satu platform dipakai postingan ber-url
+  dengan views terbanyak.
+- **Manual:** kolom `link_publikasi` di tab `konten_kalender`, diisi lewat modal Edit (bagian
+  "🔗 Link Publikasi") atau langsung di Sheets. Satu baris per platform di dalam sel:
+  ```
+  Instagram: https://www.instagram.com/p/...
+  Facebook: https://www.facebook.com/...
+  ```
+  Link manual selalu menang atas link otomatis. Hanya URL `http(s)://` yang dipakai.
+
+Aktivasi (sekali, setelah `Code.gs` versi 7 Des 2026):
+1. **Tempel `Code.gs` terbaru** ke editor Apps Script → Save.
+2. **Deploy ulang Web App** (Deploy → Manage deployments → ✏️ → Version: *New version* → Deploy).
+3. Buka dashboard dan muat ulang. Header `link_publikasi` ditambahkan otomatis di ujung kanan tab
+   `konten_kalender` pada permintaan pertama. Kolom lama tidak digeser.
+
+Sebelum deploy ulang, link otomatis tetap tampil, tapi isian manual di modal Edit dikunci dengan
+peringatan.
+
+Arti chip: berwarna + ↗ = tertaut (✎ = diisi manual); kuning + ! = status "Sudah Tayang" tapi link
+belum ada; abu-abu putus-putus = belum tayang. Di bawah status "Sudah Tayang" ada hitungan `🔗 n/m link`.
 
 ---
 

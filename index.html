@@ -206,7 +206,7 @@
     tr.data-row:hover td { background: #fafbff; }
     tr.overdue td { background: #fff8f8; }
     tr.overdue:hover td { background: #fff0f0; }
-    tr.posted-row td { opacity: .65; }
+    tr.posted-row td:not(.col-plat) { opacity: .65; }   /* kolom platform tetap jelas: berisi link publikasi */
 
     /* col widths */
     .col-num   { width: 40px; text-align: center; color: var(--muted); font-size: .78rem; }
@@ -236,6 +236,18 @@
     .plat-chip.ig  { background: #fce7f3; color: #9d174d; }
     .plat-chip.tt  { background: #f0fdf4; color: #14532d; }
     .plat-chip.fb  { background: #eff6ff; color: #1e3a8a; }
+    .plat-chip.yt  { background: #fef2f2; color: #991b1b; }
+    /* link publikasi: tertaut (bisa diklik) / sudah tayang tapi link belum ada / belum tayang */
+    .plat-chip { display: inline-flex; align-items: center; gap: 3px; border: 1px solid transparent; text-decoration: none; line-height: 1.5; }
+    a.plat-chip.linked { cursor: pointer; border-color: currentColor; transition: transform .12s, box-shadow .12s; }
+    a.plat-chip.linked:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+    .plat-chip .arr { font-size: .62rem; opacity: .85; }
+    .plat-chip .man { font-size: .6rem; background: rgba(0,0,0,.08); border-radius: 3px; padding: 0 3px; }
+    .plat-chip.pending { background: transparent; color: #9ca3af; border: 1px dashed #d1d5db; }
+    .plat-chip.missing { background: #fffbeb; color: #d97706; border: 1px dashed #fbbf24; }
+    .plat-chip.missing .arr { font-weight: 900; }
+    .link-count { font-size: .68rem; margin-top: 5px; font-weight: 600; color: var(--c-posted); }
+    .link-count.part { color: #d97706; }
 
     /* format badge */
     .fmt-badge {
@@ -340,6 +352,26 @@
     .form-group textarea { resize: vertical; min-height: 70px; }
     .form-divider { grid-column: span 2; border: none; border-top: 1px solid var(--border); margin: 4px 0; }
     .form-actions { display: flex; gap: 8px; margin-top: 20px; }
+
+    /* bagian Link Publikasi di modal */
+    .pub-box { grid-column: span 2; border: 1px solid #c7d2fe; background: #f8faff; border-radius: 12px; padding: 14px; }
+    .pub-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; }
+    .pub-head .lbl { font-size: .75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .5px; }
+    .pub-row { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px dashed #dbe3ff; }
+    .pub-row:first-child { border-top: none; }
+    .pub-row .pf { font-size: .78rem; font-weight: 700; }
+    .pub-row input { padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: .78rem; background: #fff; width: 100%; outline: none; min-width: 0; }
+    .pub-row input:focus { border-color: var(--accent); }
+    .pub-row input:disabled { background: #f1f5f9; color: #475569; }
+    .pub-row .sub { grid-column: 2 / span 2; font-size: .68rem; color: var(--muted); margin-top: -3px; }
+    .pub-row .sub a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+    .src-badge { font-size: .64rem; font-weight: 700; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+    .src-auto { background: #d1fae5; color: #065f46; } .src-man { background: #e0e7ff; color: #3730a3; }
+    .src-none { background: #fef3c7; color: #92400e; } .src-wait { background: #f3f4f6; color: #6b7280; }
+    .pub-hint { font-size: .72rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+    .pub-hint.warn { color: #92400e; }
+    .pub-hint code { background: #eef2ff; padding: 0 4px; border-radius: 3px; font-size: .7rem; }
+    @media (max-width: 640px) { .pub-box { grid-column: span 1; } .pub-row { grid-template-columns: 1fr auto; } .pub-row .pf { grid-column: span 2; } .pub-row .sub { grid-column: span 2; } }
     .form-actions .spacer { flex: 1; }
 
     /* ── TOAST ──────────────────────────────────────────── */
@@ -560,6 +592,9 @@
     .st-tag.top { background: #d1fae5; color: #047857; }
     .st-tag.low { background: #fef3c7; color: #92400e; }
     .st-tag.out { background: #f1f3f9; color: #475569; }
+    .st-rule { font-size: .72rem; color: var(--muted); line-height: 1.9; background: var(--bg); border-radius: 8px; padding: 6px 10px; margin: 8px 0 10px; }
+    .st-rule b { color: var(--text); }
+    .st-rule .st-tag { font-size: .66rem; padding: 1px 7px; }
     .st-detail { position: sticky; top: 76px; }
     .st-detail .ttl { font-weight: 700; font-size: .95rem; margin: 4px 0 2px; line-height: 1.3; }
     .st-mini { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 10px 0 12px; }
@@ -765,7 +800,7 @@
       </div>
       <div class="form-group">
         <label>Status</label>
-        <select id="inputStatus">
+        <select id="inputStatus" onchange="renderPubBox()">
           <option value="Draft">Belum Dikerjakan</option>
           <option value="Naskah selesai">Naskah Selesai</option>
           <option value="Desain selesai">Desain Selesai</option>
@@ -791,9 +826,17 @@
       </div>
       <div class="form-group">
         <label>Platform (pisahkan koma)</label>
-        <input type="text" id="inputPlatform" placeholder="Instagram, TikTok…">
+        <input type="text" id="inputPlatform" placeholder="Instagram, TikTok…" oninput="renderPubBox()">
       </div>
       <hr class="form-divider">
+      <div class="pub-box">
+        <div class="pub-head">
+          <span class="lbl">🔗 Link Publikasi</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="copyAllLinks()">📋 Salin semua link</button>
+        </div>
+        <div id="pubRows"></div>
+        <div class="pub-hint" id="pubHint"></div>
+      </div>
       <div class="form-group span2">
         <label>Link Google Drive Folder (opsional)</label>
         <input type="text" id="inputDriveFolder" placeholder="https://drive.google.com/drive/folders/...">
@@ -988,8 +1031,82 @@ function toRow(rec) {
     catatan:      f.catatan      || '',
     tanggal_asal: f.tanggal_asal || '',
     drive_folder: f.drive_folder_url || '',
-    drive_folder_url: f.drive_folder_url || ''
+    drive_folder_url: f.drive_folder_url || '',
+    links:        parseLinks(f.link_publikasi)   // link manual per platform (kolom link_publikasi)
   };
+}
+
+// ── LINK PUBLIKASI ────────────────────────────────────────
+// Link per platform: isian manual (kolom link_publikasi di Sheets) menang, lalu link otomatis
+// dari tab statistik (syncRepliz, dicocokkan lewat kode K-JPR). Format sel Sheets: satu baris
+// per platform, "Instagram: https://...".
+let linkColReady = true;   // false kalau Apps Script belum di-deploy ulang (belum kenal kolom link_publikasi)
+const PF_LABEL = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube' };
+function pfKey(p) {
+  const s = String(p || '').toLowerCase();
+  return s.includes('instagram') ? 'instagram' : s.includes('facebook') ? 'facebook'
+       : s.includes('tiktok') ? 'tiktok' : s.includes('youtube') ? 'youtube' : '';
+}
+const isHttp = u => /^https?:\/\/\S+$/i.test(String(u || '').trim());
+function parseLinks(s) {
+  const o = {};
+  String(s || '').split(/\r?\n/).forEach(line => {
+    const i = line.indexOf(':');
+    if (i < 1) return;
+    const k = pfKey(line.slice(0, i)), url = line.slice(i + 1).trim();
+    if (k && isHttp(url)) o[k] = url;
+  });
+  return o;
+}
+function serializeLinks(o) {
+  return Object.keys(PF_LABEL).filter(k => o[k]).map(k => `${PF_LABEL[k]}: ${o[k]}`).join('\n');
+}
+// Link otomatis dari Repliz: per platform, postingan ber-url dengan views terbanyak.
+function autoLinks(r) {
+  const g = statsFor(r), o = {};
+  if (!g) return o;
+  g.posts.forEach(p => {
+    if (!isHttp(p.url)) return;
+    const cur = o[p.platform];
+    if (!cur || (+p.views || 0) > (+cur.views || 0)) o[p.platform] = p;
+  });
+  return o;
+}
+function linkInfo(r, p, auto) {
+  const k = pfKey(p);
+  if (!k) return null;
+  if (r.links[k]) return { url: r.links[k], src: 'man' };
+  const a = (auto || autoLinks(r))[k];
+  return a ? { url: a.url, src: 'auto', post: a } : null;
+}
+function fmtWaktu(w) {
+  if (!w) return '';
+  const d = new Date(String(w).slice(0, 10) + 'T00:00:00');
+  return `${d.getDate()} ${NAMA_BULAN[d.getMonth()].slice(0, 3)} ${String(w).slice(11, 16).replace(':', '.')} WIT`.trim();
+}
+// Chip platform: tertaut (↗, bisa diklik) / sudah tayang tapi link belum ada (!) / belum tayang (abu-abu).
+function platChip(r, p, auto) {
+  const k = pfKey(p), cls = { instagram: 'ig', tiktok: 'tt', facebook: 'fb', youtube: 'yt' }[k] || '';
+  const L = linkInfo(r, p, auto);
+  if (L) {
+    const tip = L.src === 'man'
+      ? `<b>${esc(p)}</b><br>${esc(L.url)}<br><i style="font-style:normal;opacity:.7">Diisi manual</i>`
+      : `<b>${esc(p)}</b> · tayang ${esc(fmtWaktu(L.post.waktu))}<br>${fmtN(L.post.views)} views<br>${esc(L.url)}<br><i style="font-style:normal;opacity:.7">Otomatis dari Repliz</i>`;
+    return `<a class="plat-chip ${cls} linked" href="${esc(L.url)}" target="_blank" rel="noopener" data-tip="${esc(tip)}">${esc(p)}${L.src === 'man' ? ' <span class="man">✎</span>' : ''} <span class="arr">↗</span></a>`;
+  }
+  if (r.status === 'Posted' && STATS) {
+    const tip = `<b>${esc(p)}: sudah tayang, link belum ada</b><br>Klik Edit untuk mengisi link manual, atau isi kode_manual di tab statistik (Sheets).`;
+    return `<span class="plat-chip ${cls} missing" data-tip="${esc(tip)}">${esc(p)} <span class="arr">!</span></span>`;
+  }
+  if (r.status === 'Posted') return `<span class="plat-chip ${cls}">${esc(p)}</span>`;   // statistik masih dimuat
+  return `<span class="plat-chip ${cls} pending" data-tip="${esc(`<b>${esc(p)}: belum tayang</b><br>Link muncul otomatis setelah tayang dan sinkron statistik.`)}">${esc(p)}</span>`;
+}
+function linkCount(r, auto) {
+  if (r.status !== 'Posted') return '';
+  const ps = r.platform.split(',').map(p => p.trim()).filter(Boolean);
+  if (!ps.length) return '';
+  const n = ps.filter(p => linkInfo(r, p, auto)).length;
+  return `<div class="link-count ${n < ps.length ? 'part' : ''}">🔗 ${n}/${ps.length} link</div>`;
 }
 
 async function loadData() {
@@ -1003,6 +1120,8 @@ async function loadData() {
       offset     = json.offset || '';
     } while (offset);
     allData = records.map(toRow);
+    _stGroupsCache = null;
+    linkColReady = !records.length || records.some(r => r.fields && 'link_publikasi' in r.fields);
     buildMonthOptions();
     render();
     setSyncStatus('ok', 'Tersinkron · ' + new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
@@ -1073,14 +1192,10 @@ function renderTable() {
     const reschedTag = d.tanggal_asal
       ? `<div class="date-rescheduled">↩ Asal: ${fmtDateShort(d.tanggal_asal)}</div>` : '';
 
-    // platform chips
+    // platform chips (dengan link publikasi kalau sudah ada)
     const platforms = d.platform.split(',').map(p => p.trim()).filter(Boolean);
-    const chips = platforms.map(p => {
-      const cls = p.toLowerCase().includes('instagram') ? 'ig'
-                : p.toLowerCase().includes('tiktok')    ? 'tt'
-                : p.toLowerCase().includes('facebook')  ? 'fb' : '';
-      return `<span class="plat-chip ${cls}">${p}</span>`;
-    }).join('');
+    const auto  = autoLinks(d);
+    const chips = platforms.map(p => platChip(d, p, auto)).join('');
 
     // format badge
     const fmtClass = fmtBadgeClass(d.format);
@@ -1107,7 +1222,7 @@ function renderTable() {
         </td>
         <td class="col-fmt"><span class="fmt-badge ${fmtClass}">${d.format || '–'}</span></td>
         <td class="col-plat"><div class="plat-chips">${chips || '–'}</div></td>
-        <td class="col-status">${statusBadge}</td>
+        <td class="col-status">${statusBadge}${linkCount(d, auto)}</td>
         <td class="col-drive">
           ${d.drive_folder ? `<a href="${d.drive_folder}" target="_blank" class="btn btn-ghost btn-sm">📂 Buka Folder</a>` : '<span style="color:var(--muted);font-size:.75rem;">–</span>'}
         </td>
@@ -1120,6 +1235,7 @@ function renderTable() {
         </td>
       </tr>`;
   }).join('');
+  bindTips(tbody);
 }
 
 // ── HELPERS ───────────────────────────────────────────────
@@ -1202,6 +1318,8 @@ function openAddModal(date = '') {
   document.getElementById('inputStatus').value       = 'Draft';
   document.getElementById('inputNotes').value        = '';
   document.getElementById('inputDriveFolder').value  = '';
+  pubDraft = {};
+  renderPubBox();
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'none';
@@ -1220,6 +1338,8 @@ function openEditModal(recId) {
   document.getElementById('inputStatus').value       = d.status;
   document.getElementById('inputNotes').value        = d.catatan;
   document.getElementById('inputDriveFolder').value  = d.drive_folder;
+  pubDraft = { ...d.links };
+  renderPubBox();
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'inline-flex';
@@ -1229,6 +1349,53 @@ function openEditModal(recId) {
 function closeModal() {
   document.getElementById('modalOverlay').classList.remove('active');
   editingRecId = null;
+  stTipOff();
+}
+
+// Bagian "Link Publikasi" di modal: satu isian per platform di kolom Platform.
+// pubDraft = isian manual yang sedang diedit ({instagram: url, ...}); dikirim saat Simpan.
+let pubDraft = {};
+function renderPubBox() {
+  const rowsEl = document.getElementById('pubRows'), hint = document.getElementById('pubHint');
+  if (!rowsEl) return;
+  const d = editingRecId ? allData.find(r => r.recId === editingRecId) : null;
+  const auto = d ? autoLinks(d) : {};
+  const posted = document.getElementById('inputStatus').value === 'Posted';
+  const seen = {};
+  const ps = document.getElementById('inputPlatform').value.split(',').map(p => p.trim())
+    .filter(p => { const k = pfKey(p); if (!k || seen[k]) return false; return (seen[k] = true); });
+  rowsEl.innerHTML = ps.map(p => {
+    const k = pfKey(p), a = auto[k], m = pubDraft[k] || '';
+    const badge = m ? '<span class="src-badge src-man">Manual</span>'
+                : a ? '<span class="src-badge src-auto">Otomatis</span>'
+                : posted ? '<span class="src-badge src-none">Belum ada</span>' : '<span class="src-badge src-wait">Belum tayang</span>';
+    let sub = '';
+    if (m && a) sub = `Menimpa link otomatis. <a onclick="clearPubLink('${k}')">Pakai otomatis lagi</a>`;
+    else if (a) sub = `Otomatis dari Repliz · tayang ${esc(fmtWaktu(a.waktu))} · ${fmtN(a.views)} views. Isi hanya kalau link otomatis salah.`;
+    const ph = a ? 'Otomatis: ' + a.url : `Tempel link postingan ${PF_LABEL[k]}…`;
+    return `<div class="pub-row"><span class="pf">${esc(PF_LABEL[k])}</span>`
+         + `<input type="url" data-k="${k}" value="${esc(m)}" placeholder="${esc(ph)}" oninput="pubDraft[this.dataset.k] = this.value.trim()"${linkColReady ? '' : ' disabled'}>`
+         + `${badge}${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+  }).join('') || '<div class="pub-hint" style="margin-top:0">Isi kolom Platform dulu (Instagram, Facebook, TikTok, YouTube).</div>';
+  hint.className = 'pub-hint' + (linkColReady ? '' : ' warn');
+  hint.innerHTML = linkColReady
+    ? 'Link otomatis diambil dari Repliz setelah sinkron statistik (tiap pagi). Isi manual untuk postingan yang tidak lewat Repliz atau salah tertaut; link manual selalu dipakai. Kosongkan untuk kembali ke link otomatis.'
+    : 'Isian manual belum aktif: Apps Script perlu di-deploy ulang supaya kolom <code>link_publikasi</code> dikenali (lihat SETUP.md §8).';
+}
+function clearPubLink(k) { delete pubDraft[k]; renderPubBox(); }
+function copyAllLinks() {
+  const d = editingRecId ? allData.find(r => r.recId === editingRecId) : null;
+  const auto = d ? autoLinks(d) : {};
+  const lines = [];
+  document.getElementById('inputPlatform').value.split(',').map(pfKey).filter(Boolean).forEach(k => {
+    const url = (isHttp(pubDraft[k]) && pubDraft[k].trim()) || (auto[k] && auto[k].url);
+    if (url && !lines.some(l => l.startsWith(PF_LABEL[k] + ':'))) lines.push(`${PF_LABEL[k]}: ${url}`);
+  });
+  if (!lines.length) { showToast('Belum ada link untuk disalin.', 'error'); return; }
+  const txt = document.getElementById('inputTitle').value.trim() + '\n' + lines.join('\n');
+  navigator.clipboard.writeText(txt)
+    .then(() => showToast(`Tersalin ${lines.length} link.`))
+    .catch(() => showToast('Gagal menyalin ke clipboard.', 'error'));
 }
 
 async function saveContent() {
@@ -1246,6 +1413,17 @@ async function saveContent() {
     catatan:  document.getElementById('inputNotes').value.trim(),
     drive_folder_url: document.getElementById('inputDriveFolder').value.trim()
   };
+  // link manual: hanya platform yang masih tercantum, wajib URL http(s)
+  const keys = platform.split(',').map(pfKey).filter(Boolean);
+  const salah = keys.filter(k => pubDraft[k] && !isHttp(pubDraft[k]));
+  if (salah.length) {
+    showToast(`Link ${salah.map(k => PF_LABEL[k]).join(', ')} harus diawali https://`, 'error'); return;
+  }
+  if (linkColReady) {
+    const o = {};
+    keys.forEach(k => { if (pubDraft[k]) o[k] = pubDraft[k].trim(); });
+    fields.link_publikasi = serializeLinks(o);
+  }
   const btn = document.getElementById('btnSave');
   btn.disabled = true; btn.textContent = 'Menyimpan…';
   const isEdit = !!editingRecId;
@@ -1585,10 +1763,8 @@ function renderCalPanel(rows) {
   }
   items.forEach(r => {
     const ov = isOverdue(r);
-    const platforms = r.platform.split(',').map(p => p.trim()).filter(Boolean).map(p => {
-      const cls = p.toLowerCase().includes('instagram') ? 'ig' : p.toLowerCase().includes('tiktok') ? 'tt' : p.toLowerCase().includes('facebook') ? 'fb' : '';
-      return `<span class="plat-chip ${cls}">${esc(p)}</span>`;
-    }).join('');
+    const auto = autoLinks(r);
+    const platforms = r.platform.split(',').map(p => p.trim()).filter(Boolean).map(p => platChip(r, p, auto)).join('');
     h += `<div class="cal-item">
         <div class="cal-item-title">${esc(r.judul)}</div>
         ${r.catatan ? `<div class="cal-item-note">${esc(r.catatan)}</div>` : ''}
@@ -1616,6 +1792,7 @@ function renderCalPanel(rows) {
     h += `<div style="padding-top:10px"><button class="btn btn-ghost btn-sm" onclick="openAddModal('${selectedDate}')">＋ Tambah konten lain di tanggal ini</button></div>`;
   }
   panel.innerHTML = h + '</div>';
+  bindTips(panel);
 }
 
 // ── STATISTIK (Repliz) ────────────────────────────────────
@@ -1641,6 +1818,8 @@ async function loadStats() {
   _stGroupsCache = null;
   if (currentView === 'stats') renderStats();
   else if (currentView === 'cal') renderCalendar();
+  else renderTable();   // chip link publikasi otomatis butuh data statistik
+  if (editingRecId) renderPubBox();
 }
 
 function kodeOf(r) {
@@ -1759,6 +1938,7 @@ function renderStats() {
       <div id="stBars"></div></div>
     <div class="st-card"><div class="st-h"><h3>Tren harian per platform</h3><span class="st-meta">${esc(bulanLbl)}</span></div><div class="st-spark-grid" id="stSparks"></div></div>
     <div class="st-card"><div class="st-h"><h3>Performa per konten</h3><span class="st-meta">Klik baris untuk detail · klik judul kolom untuk mengurutkan</span></div>
+      <div class="st-rule" id="stRule"></div>
       <div style="overflow-x:auto"><table class="st-table"><thead><tr>
         <th data-k="tanggal">Tanggal</th><th data-k="judul">Konten</th><th>Platform</th>
         <th class="num" data-k="views">Views</th><th class="num" data-k="reach">Reach</th><th class="num" data-k="inter">Interaksi</th><th class="num" data-k="er">ER</th><th class="num st-hide-sm" data-k="saved">Simpan</th><th class="st-hide-sm"></th>
@@ -1824,11 +2004,21 @@ function stRenderSparks(ym, pf) {
   bindTips(el);
 }
 
+// Batas label ER terhadap rata-rata ER baris yang sedang tampil
+const ER_TOP = 1.25, ER_LOW = 0.6;
+
 function stRenderTable(groups) {
   const tb = document.getElementById('stRows');
-  if (!groups.length) { tb.innerHTML = '<tr><td colspan="9" class="st-empty">Belum ada postingan di periode ini.</td></tr>'; return; }
+  const rule = document.getElementById('stRule');
+  if (!groups.length) { rule.innerHTML = ''; tb.innerHTML = '<tr><td colspan="9" class="st-empty">Belum ada postingan di periode ini.</td></tr>'; return; }
   const withEr = groups.filter(g => isFinite(g.er));
   const avg = withEr.length ? withEr.reduce((s, g) => s + g.er, 0) / withEr.length : 0;
+  rule.innerHTML = `<b>ER</b> = (like + komentar + share + simpan) ÷ reach, dijumlah semua platform. ` +
+    `Rata-rata ER ${withEr.length} konten yang tampil: <b>${fmtPct(avg)}</b>.<br>` +
+    `<span class="st-tag top">▲ di atas rata-rata</span> ER ≥ ${fmtPct(avg * ER_TOP)} (≥ ${String(ER_TOP).replace('.', ',')}× rata-rata) · ` +
+    `<span class="st-tag low">▼ perlu evaluasi</span> ER ≤ ${fmtPct(avg * ER_LOW)} (≤ ${String(ER_LOW).replace('.', ',')}× rata-rata) · ` +
+    `tanpa label = wajar · <span class="st-tag out">di luar kalender</span> postingan tanpa baris kalender, tidak dinilai. ` +
+    `Rata-rata ikut berubah saat filter bulan, platform, atau cari diganti.`;
   const k = STSORT.k, d = STSORT.d;
   const rows = groups.slice().sort((a, b) => {
     const x = a[k], y = b[k];
@@ -1837,8 +2027,8 @@ function stRenderTable(groups) {
   });
   tb.innerHTML = rows.map(g => {
     const tag = !g.kode ? '<span class="st-tag out">di luar kalender</span>'
-      : (isFinite(g.er) && g.er >= avg * 1.25) ? '<span class="st-tag top">▲ di atas rata-rata</span>'
-      : (isFinite(g.er) && g.er <= avg * 0.6) ? '<span class="st-tag low">▼ perlu evaluasi</span>' : '';
+      : (isFinite(g.er) && g.er >= avg * ER_TOP) ? '<span class="st-tag top">▲ di atas rata-rata</span>'
+      : (isFinite(g.er) && g.er <= avg * ER_LOW) ? '<span class="st-tag low">▼ perlu evaluasi</span>' : '';
     return `<tr class="${g.key === STSEL ? 'sel' : ''}" data-key="${esc(g.key)}">
       <td style="white-space:nowrap">${fmtDateShort(g.tanggal)}</td>
       <td><div>${esc(g.judul)}</div>${g.kode ? `<div class="st-code">${esc(g.kode)}</div>` : ''}</td>

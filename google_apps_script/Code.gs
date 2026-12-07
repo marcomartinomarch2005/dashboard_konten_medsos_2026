@@ -59,13 +59,34 @@ function authorizeRequest_(e) {
 }
 // ----------------------------------------------------------------
 
-var COLUMNS = ['id', 'judul', 'tanggal', 'format', 'platform', 'status', 'catatan', 'tanggal_asal', 'drive_folder_url'];
+// link_publikasi: link manual per platform, satu baris per platform ("Instagram: https://...").
+// Link otomatis tetap dari tab statistik (syncRepliz); yang manual menang di dashboard.
+var COLUMNS = ['id', 'judul', 'tanggal', 'format', 'platform', 'status', 'catatan', 'tanggal_asal', 'drive_folder_url', 'link_publikasi'];
 
+var headerChecked_ = false;
 function getSheet_() {
   var ss = SpreadsheetApp.openById(SHEET_ID_());
   var sheet = ss.getSheetByName(SHEET_TAB_());
   if (!sheet) throw new Error('Sheet tab "' + SHEET_TAB_() + '" tidak ditemukan.');
+  if (!headerChecked_) { ensureColumns_(sheet); headerChecked_ = true; }
   return sheet;
+}
+
+/** Tambahkan header kolom yang belum ada (mis. link_publikasi) di ujung kanan, tanpa menggeser kolom lama. */
+function ensureColumns_(sheet) {
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var header = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  var missing = COLUMNS.filter(function (c) { return header.indexOf(c) === -1; });
+  if (missing.length) sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
+}
+
+function headerIndex_(sheet) {
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var colIdx = {}, width = 0;
+  header.forEach(function (h, i) { colIdx[h] = i; });
+  // lebar = sampai kolom COLUMNS paling kanan, supaya kolom lain di kanannya (mis. rumus) tidak ikut ditimpa
+  COLUMNS.forEach(function (c) { if (colIdx[c] !== undefined) width = Math.max(width, colIdx[c] + 1); });
+  return { width: width, colIdx: colIdx };
 }
 
 function readAllRows_() {
@@ -154,9 +175,12 @@ function doPost(e) {
 function createRecord_(fields) {
   var sheet = getSheet_();
   var id = Utilities.getUuid();
-  var row = COLUMNS.map(function (c) {
-    if (c === 'id') return id;
-    return fields[c] !== undefined ? fields[c] : '';
+  var h = headerIndex_(sheet);   // ikuti urutan header di sheet, bukan urutan COLUMNS
+  var row = [];
+  for (var i = 0; i < h.width; i++) row.push('');
+  COLUMNS.forEach(function (c) {
+    if (h.colIdx[c] === undefined) return;
+    row[h.colIdx[c]] = c === 'id' ? id : (fields[c] !== undefined ? fields[c] : '');
   });
   sheet.appendRow(row);
   return { id: id, fields: fields };
@@ -167,20 +191,18 @@ function updateRecord_(id, fields) {
   var rowIdx = findRowIndexById_(id);
   if (rowIdx === -1) throw new Error('Record ' + id + ' tidak ditemukan');
 
-  var header = sheet.getRange(1, 1, 1, COLUMNS.length).getValues()[0];
-  var current = sheet.getRange(rowIdx, 1, 1, COLUMNS.length).getValues()[0];
-  var colIdx = {};
-  header.forEach(function (h, i) { colIdx[h] = i; });
+  var h = headerIndex_(sheet), colIdx = h.colIdx;
+  var current = sheet.getRange(rowIdx, 1, 1, h.width).getValues()[0];
 
   Object.keys(fields).forEach(function (key) {
-    if (colIdx[key] === undefined) return; // abaikan kolom tak dikenal (mis. field lama Airtable)
+    if (key === 'id' || COLUMNS.indexOf(key) === -1 || colIdx[key] === undefined) return; // abaikan kolom tak dikenal (mis. field lama Airtable)
     current[colIdx[key]] = fields[key];
   });
 
-  sheet.getRange(rowIdx, 1, 1, COLUMNS.length).setValues([current]);
+  sheet.getRange(rowIdx, 1, 1, h.width).setValues([current]);
 
   var merged = {};
-  COLUMNS.forEach(function (c, i) { if (c !== 'id') merged[c] = current[i]; });
+  COLUMNS.forEach(function (c) { if (c !== 'id' && colIdx[c] !== undefined) merged[c] = current[colIdx[c]]; });
   return { id: id, fields: merged };
 }
 
