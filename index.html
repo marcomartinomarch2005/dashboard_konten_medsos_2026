@@ -260,7 +260,6 @@
     .fmt-carousel { background: #eff6ff; color: #1d4ed8; }
     .fmt-story    { background: #fdf4ff; color: #7e22ce; }
     .fmt-reels    { background: #fff7ed; color: #c2410c; }
-    .fmt-infografis { background: #f0fdf4; color: #166534; }
     .fmt-single   { background: #f0f9ff; color: #0369a1; }
     .fmt-video    { background: #fefce8; color: #92400e; }
 
@@ -457,6 +456,14 @@
     .cal-band.end { margin-right: 0; border-radius: 0 2px 2px 0; }
     .cal-chip { font-size: .7rem; font-weight: 600; line-height: 1.25; padding: 3px 6px 3px 7px; border-radius: 5px; border-left: 3px solid; }
     .cal-chip .ct { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    /* ikon format (varian B): sebaris dengan judul chip */
+    .cal-fmt { display: inline-block; font-style: normal; font-size: .58rem; font-weight: 800; color: #fff; border-radius: 4px; padding: 0 4px; margin-right: 4px; line-height: 1.5; vertical-align: 1px; }
+    .cal-fmt.fx-reels    { background: #c2410c; }
+    .cal-fmt.fx-carousel { background: #1d4ed8; }
+    .cal-fmt.fx-single   { background: #0e7490; }
+    .cal-fmt.fx-story    { background: #7e22ce; }
+    .cal-chip.ghost .cal-fmt { opacity: .6; }
+    .lg-sep { width: 1px; align-self: stretch; background: var(--border); }
     .cal-chip.st-draft   { background: #f3f4f6; color: #374151; border-color: var(--c-draft); }
     .cal-chip.st-naskah  { background: #e0f2fe; color: #075985; border-color: var(--c-naskah); }
     .cal-chip.st-desain  { background: #ede9fe; color: #5b21b6; border-color: var(--c-desain); }
@@ -708,7 +715,6 @@
         <option value="Carousel">Carousel</option>
         <option value="Reels">Reels / TikTok</option>
         <option value="Story">Story / Poster</option>
-        <option value="Infografis">Infografis</option>
         <option value="Single Post">Single Post</option>
         <option value="Video">Video</option>
       </select>
@@ -750,6 +756,11 @@
           <span><i class="lg-dot" style="background:var(--c-posted)"></i>Sudah tayang</span>
           <span><i class="lg-dot" style="background:var(--c-overdue)"></i>Terlambat</span>
           <span><i class="lg-dot" style="border:1px dashed #9ca3af"></i>Tanggal asal (digeser)</span>
+          <i class="lg-sep"></i>
+          <span><i class="cal-fmt fx-reels">▶</i>Reels / Video</span>
+          <span><i class="cal-fmt fx-carousel">❐</i>Carousel</span>
+          <span><i class="cal-fmt fx-single">▢</i>Single Post</span>
+          <span><i class="cal-fmt fx-story">▯</i>Story / Poster</span>
         </div>
       </div>
       <div class="cal-dow"><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div class="wkend">Sab</div><div class="wkend">Min</div></div>
@@ -819,7 +830,6 @@
           <option>Carousel</option>
           <option>Reels/TikTok</option>
           <option>Single Post</option>
-          <option>Infografis</option>
           <option>Story/Poster</option>
           <option>Video</option>
         </select>
@@ -1025,7 +1035,7 @@ function toRow(rec) {
     recId:        rec.id,
     judul:        f.judul        || '',
     tanggal:      f.tanggal      || '',
-    format:       f.format       || '',
+    format:       normFormat(f.format),
     platform:     f.platform     || '',
     status:       f.status       || 'Draft',
     catatan:      f.catatan      || '',
@@ -1288,10 +1298,25 @@ function fmtBadgeClass(f) {
   if (fl.includes('carousel'))   return 'fmt-carousel';
   if (fl.includes('story'))      return 'fmt-story';
   if (fl.includes('reels') || fl.includes('tiktok')) return 'fmt-reels';
-  if (fl.includes('infografis')) return 'fmt-infografis';
   if (fl.includes('single'))     return 'fmt-single';
   if (fl.includes('video'))      return 'fmt-video';
   return '';
+}
+
+// Ikon format di chip kalender. Reels dan Video sengaja memakai ikon yang sama.
+function fmtIcon(f) {
+  const fl = (f || '').toLowerCase();
+  let k = null, ic = '';
+  if (fl.includes('carousel'))                                         { k = 'carousel'; ic = '❐'; }
+  else if (fl.includes('story') || fl.includes('poster'))              { k = 'story';    ic = '▯'; }
+  else if (fl.includes('reels') || fl.includes('tiktok') || fl.includes('video')) { k = 'reels'; ic = '▶'; }
+  else if (fl.includes('single'))                                      { k = 'single';   ic = '▢'; }
+  return k ? `<i class="cal-fmt fx-${k}" aria-label="${esc(f)}">${ic}</i>` : '';
+}
+
+// Kategori Infografis dihapus (8 Des 2026): data lama dibaca sebagai Single Post.
+function normFormat(f) {
+  return /infografis/i.test(f || '') ? 'Single Post' : (f || '');
 }
 
 function setSyncStatus(state, label) {
@@ -1711,11 +1736,11 @@ function renderCalendar() {
     items.slice(0, CAL_MAX_CHIPS).forEach(r => {
       const st = statusKey(r);
       const sg = statsFor(r);
-      inner += `<div class="cal-chip st-${st}" title="${esc(r.judul)} · ${esc(r.format)} · ${st === 'overdue' ? 'Terlambat' : esc(statusLabel(r.status))}"><span class="ct">${esc(r.judul)}</span>${sg ? `<span class="cs">👁 ${fmtK(sg.views)}${sg.reach ? ' · ER ' + fmtPct(sg.inter / sg.reach) : ''}</span>` : ''}</div>`;
+      inner += `<div class="cal-chip st-${st}" title="${esc(r.judul)} · ${esc(r.format)} · ${st === 'overdue' ? 'Terlambat' : esc(statusLabel(r.status))}"><span class="ct">${fmtIcon(r.format)}${esc(r.judul)}</span>${sg ? `<span class="cs">👁 ${fmtK(sg.views)}${sg.reach ? ' · ER ' + fmtPct(sg.inter / sg.reach) : ''}</span>` : ''}</div>`;
     });
     if (items.length > CAL_MAX_CHIPS) inner += `<div class="cal-more">+${items.length - CAL_MAX_CHIPS} lagi</div>`;
     ghosts.forEach(r => {
-      inner += `<div class="cal-chip ghost" title="Digeser ke ${esc(fmtDateShort(r.tanggal))}"><span class="ct">↪ ${esc(r.judul)}</span></div>`;
+      inner += `<div class="cal-chip ghost" title="Digeser ke ${esc(fmtDateShort(r.tanggal))}"><span class="ct">↪ ${fmtIcon(r.format)}${esc(r.judul)}</span></div>`;
     });
     inner += `<div class="cal-dots">${items.map(r => `<i class="cal-dot" style="background:var(--c-${statusKey(r)})"></i>`).join('')}</div>`;
 
