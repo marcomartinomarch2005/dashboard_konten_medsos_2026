@@ -1228,3 +1228,15 @@ function pasangTriggerMingguan() {
   Logger.log(teks);
   sendTelegram_(teks);
 }
+
+/**
+ * Jalankan SEKALI dari editor Apps Script untuk meminta & menguji izin penuh
+ * Google Drive (baca + tulis: https://www.googleapis.com/auth/drive) yang dipakai
+ * upload file langsung kontributor. Folder tes langsung dipindah ke Trash.
+ */
+function tesIzinDrive() {
+  var f = uploadBaseFolder_();
+  var t = f.createFolder('_tes_izin_hapus_saya');
+  t.setTrashed(true);
+  Logger.log('Izin TULIS Drive OK! Folder: ' + f.getName() + ' | ID: ' + f.getId() + ' | URL: ' + f.getUrl());
+}

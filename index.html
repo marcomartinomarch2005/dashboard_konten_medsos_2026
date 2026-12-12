@@ -953,6 +953,9 @@
       <!-- REVIEW OWNER: muncul untuk konten berstatus Diajukan -->
       <div class="review-box only-penuh" id="reviewBox">
         <h4>📥 Review pengajuan <span id="reviewFrom" style="font-weight:400"></span></h4>
+        <div class="row" id="reviewDriveRow" style="display:none;margin-top:6px">
+          <a id="reviewDriveLink" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener" style="background:#fff;border-color:#5eead4;color:#0f766e">📂 Buka folder Drive ↗</a>
+        </div>
         <div class="row">
           <button type="button" class="btn btn-primary btn-sm" onclick="reviewSetujui()">✅ Setujui → </button>
           <select id="reviewNext">
@@ -1033,7 +1036,10 @@
       </div>
       <div class="form-group span2">
         <label id="driveLabel">Link Google Drive Folder (opsional)</label>
-        <input type="text" id="inputDriveFolder" placeholder="https://drive.google.com/drive/folders/...">
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="text" id="inputDriveFolder" placeholder="https://drive.google.com/drive/folders/..." oninput="syncDriveLink()" style="flex:1;min-width:0">
+          <a id="driveOpenLink" class="btn btn-ghost btn-sm" href="#" target="_blank" rel="noopener" style="display:none;flex-shrink:0;white-space:nowrap">📂 Buka ↗</a>
+        </div>
       </div>
       <div class="form-group span2">
         <label id="notesLabel">Catatan (opsional)</label>
@@ -1749,8 +1755,19 @@ function openAddModal(date = '') {
   document.getElementById('modalOverlay').classList.add('active');
 }
 
+function syncDriveLink() {
+  const url = document.getElementById('inputDriveFolder').value.trim();
+  const ok = isHttp(url);
+  const a = document.getElementById('driveOpenLink');
+  if (a) { a.style.display = ok ? 'inline-flex' : 'none'; a.href = ok ? url : '#'; }
+  const rRow = document.getElementById('reviewDriveRow');
+  const rLink = document.getElementById('reviewDriveLink');
+  if (rRow && rLink) { rRow.style.display = ok ? 'flex' : 'none'; rLink.href = ok ? url : '#'; }
+}
+
 // Atur modal sesuai peran: kontributor (ajukan / perbaiki / lihat saja) atau owner (review).
 function setupModalRole(d) {
+  syncDriveLink();
   const k = isKontrib();
   const modal = document.querySelector('#modalOverlay .modal');
   const btnSave = document.getElementById('btnSave');
