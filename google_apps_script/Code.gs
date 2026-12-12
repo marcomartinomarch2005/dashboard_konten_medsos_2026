@@ -920,9 +920,20 @@ function cocokkan_(posts, rows) {
     });
   });
   kandidat.sort(function (a, b) { return b.skor - a.skor; });
-  var pakai = {};
-  kandidat.forEach(function (k) { if (pakai[k.i] === undefined) pakai[k.i] = k.kode; });
-  posts.forEach(function (p, i) { p.kode = pakai[i] || ''; });
+  // Satu postingan hanya mendapat satu kode, dan satu slot (kode + platform) hanya boleh
+  // diisi satu postingan terbaik (mencegah postingan lain di tanggal yang sama ikut tertelan).
+  var pakai = {}, pakaiSlot = {};
+  posts.forEach(function (p, i) {
+    if (p.kode_manual) { pakai[i] = p.kode_manual; pakaiSlot[p.kode_manual + '|' + p.platform] = true; }
+  });
+  kandidat.forEach(function (k) {
+    var slot = k.kode + '|' + posts[k.i].platform;
+    if (pakai[k.i] === undefined && !pakaiSlot[slot]) {
+      pakai[k.i] = k.kode;
+      pakaiSlot[slot] = true;
+    }
+  });
+  posts.forEach(function (p, i) { p.kode = p.kode_manual ? '' : (pakai[i] || ''); });
 }
 
 /** Jalankan harian (trigger) atau manual dari editor Apps Script. */
