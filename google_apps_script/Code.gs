@@ -44,22 +44,121 @@ function emailList_(key) {
   return String(cfg_(key) || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
 }
 
-// Akses: ALLOWED_EMAILS = akses penuh (edit, review, statistik); KONTRIBUTOR_EMAILS = hanya
-// mengajukan konten & melihat pengajuannya sendiri (lihat SETUP.md §10). Kontributor tidak
-// perlu dicantumkan juga di ALLOWED_EMAILS.
+// Akses (lihat SETUP.md §10–§11):
+//   pemilik script  = admin tetap (tidak bisa dihapus/diturunkan, mencegah terkunci)
+//   ADMIN_EMAILS       = admin: akses penuh + kelola pengguna di dashboard
+//   ALLOWED_EMAILS     = editor: akses penuh (edit, review, statistik)
+//   KONTRIBUTOR_EMAILS = kontributor: hanya mengajukan & melihat pengajuannya sendiri
+// Ketiga daftar bisa diubah lewat panel "👥 Pengguna" (khusus admin) atau langsung di Script Properties.
+function ownerEmail_() {
+  try { return String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (err) { return ''; }
+}
+function isAdmin_(email) {
+  var e = String(email || '').toLowerCase();
+  return !!e && (e === ownerEmail_() || emailList_('ADMIN_EMAILS').indexOf(e) !== -1);
+}
 function isEmailAllowed_(email) {
   if (!email) return false;
   var e = email.toLowerCase();
-  return emailList_('ALLOWED_EMAILS').indexOf(e) !== -1 || emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1;
+  return isAdmin_(e) || emailList_('ALLOWED_EMAILS').indexOf(e) !== -1 || emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1;
 }
 
-/** 'kontributor' kalau email ada di KONTRIBUTOR_EMAILS (dan tidak di ALLOWED_EMAILS), selain itu 'penuh'. */
+/** 'kontributor' kalau email hanya ada di KONTRIBUTOR_EMAILS, selain itu 'penuh' (admin & editor). */
 function roleOf_(email) {
   var e = String(email || '').toLowerCase();
-  if (emailList_('ALLOWED_EMAILS').indexOf(e) !== -1) return 'penuh';
+  if (isAdmin_(e) || emailList_('ALLOWED_EMAILS').indexOf(e) !== -1) return 'penuh';
   return emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1 ? 'kontributor' : 'penuh';
 }
 function isKontributor_(email) { return roleOf_(email) === 'kontributor'; }
+
+// --- MANAJEMEN PENGGUNA (khusus admin, SETUP.md §11) ---
+var PERAN_LIST_ = { admin: 'ADMIN_EMAILS', editor: 'ALLOWED_EMAILS', kontributor: 'KONTRIBUTOR_EMAILS' };
+var PERAN_LABEL_ = { admin: 'Admin', editor: 'Editor', kontributor: 'Kontributor' };
+
+/** Peran tampilan: admin / editor / kontributor, atau '' kalau tidak terdaftar. */
+function peranOf_(email) {
+  var e = String(email || '').toLowerCase();
+  if (isAdmin_(e)) return 'admin';
+  if (emailList_('ALLOWED_EMAILS').indexOf(e) !== -1) return 'editor';
+  if (emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1) return 'kontributor';
+  return '';
+}
+
+function daftarPengguna_() {
+  var pemilik = ownerEmail_(), seen = {}, out = [], tg = {};
+  try {
+    var sh = SpreadsheetApp.openById(SHEET_ID_()).getSheetByName(TG_USERS_TAB);
+    if (sh && sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues()
+      .forEach(function (r) { tg[String(r[0]).toLowerCase()] = true; });
+  } catch (err) { Logger.log('daftarPengguna_ telegram: ' + err); }
+  var tambah = function (e) {
+    if (!e || seen[e]) return;
+    seen[e] = true;
+    out.push({ email: e, peran: peranOf_(e), pemilik: e === pemilik, telegram: !!tg[e] });
+  };
+  tambah(pemilik);
+  ['ADMIN_EMAILS', 'ALLOWED_EMAILS', 'KONTRIBUTOR_EMAILS'].forEach(function (k) { emailList_(k).forEach(tambah); });
+  var urut = { admin: 0, editor: 1, kontributor: 2 };
+  out.sort(function (a, b) { return (urut[a.peran] - urut[b.peran]) || a.email.localeCompare(b.email); });
+  return { users: out };
+}
+
+function setDaftar_(key, list) {
+  var props = PropertiesService.getScriptProperties();
+  if (list.length) props.setProperty(key, list.join(','));
+  else props.deleteProperty(key);
+}
+
+/**
+ * Tambah / ubah peran / hapus pengguna. Dipanggil doPost {_method:'USER', op, email, peran}.
+ * Pengaman: hanya admin; pemilik script tidak bisa diubah; admin tidak bisa menurunkan/menghapus dirinya sendiri.
+ */
+function kelolaPengguna_(oleh, payload) {
+  if (!isAdmin_(oleh)) throw aksesDitolak_('hanya admin yang bisa mengelola pengguna.');
+  var op = String(payload.op || ''), target = String(payload.email || '').trim().toLowerCase();
+  var peran = String(payload.peran || '');
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(target)) throw new Error('Email tidak valid: ' + (target || '(kosong)'));
+  if (op !== 'simpan' && op !== 'hapus') throw new Error('Operasi tidak dikenal: ' + op);
+  if (op === 'simpan' && !PERAN_LIST_[peran]) throw new Error('Peran tidak dikenal: ' + peran);
+  if (target === ownerEmail_()) throw aksesDitolak_('pemilik script selalu admin dan tidak bisa diubah atau dihapus.');
+  if (target === String(oleh).toLowerCase()) throw aksesDitolak_('kamu tidak bisa mengubah atau menghapus akunmu sendiri. Minta admin lain.');
+
+  var lama = peranOf_(target);
+  if (op === 'hapus' && !lama) throw new Error(target + ' tidak terdaftar.');
+  if (op === 'simpan' && lama === peran) return daftarPengguna_();
+
+  // keluarkan dari semua daftar, lalu masukkan ke daftar peran baru
+  Object.keys(PERAN_LIST_).forEach(function (p) {
+    var key = PERAN_LIST_[p], list = emailList_(key), i = list.indexOf(target);
+    if (i !== -1) { list.splice(i, 1); setDaftar_(key, list); }
+  });
+  if (op === 'simpan') {
+    var key = PERAN_LIST_[peran], list = emailList_(key);
+    list.push(target);
+    setDaftar_(key, list);
+  } else {
+    hapusTautan_(target);
+  }
+
+  var aksi = op === 'hapus' ? 'hapus pengguna' : lama ? 'ubah peran' : 'tambah pengguna';
+  var ket = op === 'hapus' ? 'peran: ' + PERAN_LABEL_[lama] + ' → (dihapus)'
+          : 'peran: ' + (lama ? PERAN_LABEL_[lama] : '(baru)') + ' → ' + PERAN_LABEL_[peran];
+  writeLog_(oleh, aksi, '', target, ket, {
+    force: true,   // perubahan akses selalu dikabarkan, termasuk yang dilakukan pemilik
+    head: { 'tambah pengguna': '👥 Pengguna ditambah', 'ubah peran': '👥 Peran pengguna diubah', 'hapus pengguna': '👥 Pengguna dihapus' }[aksi],
+    lines: [ket]
+  });
+  return daftarPengguna_();
+}
+
+function hapusTautan_(email) {
+  try {
+    var sh = SpreadsheetApp.openById(SHEET_ID_()).getSheetByName(TG_USERS_TAB);
+    if (!sh || sh.getLastRow() < 2) return;
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+    for (var i = vals.length - 1; i >= 0; i--) if (String(vals[i][0]).toLowerCase() === email) sh.deleteRow(i + 2);
+  } catch (err) { Logger.log('hapusTautan_ gagal: ' + err); }
+}
 
 /**
  * Cek akses dari request (id_token dikirim sebagai query param oleh index.html).
@@ -164,7 +263,7 @@ function fmtTgl_(s) {
 
 function notifyChange_(email, aksi, judul, notif, waktu) {
   if (String(cfg_('NOTIFY_CHANGES') || '').toLowerCase() === 'off') return;
-  if (email && skipEmails_().indexOf(String(email).toLowerCase()) !== -1) return;
+  if (!notif.force && email && skipEmails_().indexOf(String(email).toLowerCase()) !== -1) return;
 
   var head = notif.head || { tambah: '➕ Konten ditambah', ubah: '✏️ Konten diubah', hapus: '🗑️ Konten dihapus' }[aksi] || aksi;
   var msg = [head, '👤 ' + (email || '(tanpa email)'),
@@ -392,6 +491,10 @@ function doGet(e) {
     var action = e.parameter && e.parameter.action;
 
     if (action === 'stats') return jsonOutput_(readStats_(email));  // kontributor: hanya kontennya sendiri
+    if (action === 'users') {
+      if (!isAdmin_(email)) return jsonOutput_({ error: 'Akses ditolak: hanya admin yang bisa mengelola pengguna.' });
+      return jsonOutput_(daftarPengguna_());
+    }
     if (action === 'tg_code')  return jsonOutput_(buatKodeTelegram_(email));
     if (action === 'tg_check') return jsonOutput_(cekTautanTelegram_(email));
 
@@ -407,7 +510,7 @@ function doGet(e) {
     var records = rows.map(function (r) { return { id: r.id, fields: r.fields }; });
     return jsonOutput_({
       records: records, offset: '',
-      me: { email: email, role: role, telegram: !!chatIdFor_(email), bot: botUsername_() }
+      me: { email: email, role: role, admin: isAdmin_(email), peran: peranOf_(email), telegram: !!chatIdFor_(email), bot: botUsername_() }
     });
   } catch (err) {
     return jsonOutput_({ error: String(err.message || err) });
@@ -432,6 +535,7 @@ function doPost(e) {
     lock.waitLock(20000);
     try {
       var role = roleOf_(email);
+      if (method === 'USER') return jsonOutput_(kelolaPengguna_(email, payload));
       if (method === 'POST') {
         return jsonOutput_(createRecord_(fields, email, role));
       } else if (method === 'PATCH') {

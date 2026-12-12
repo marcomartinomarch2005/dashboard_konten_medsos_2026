@@ -323,6 +323,24 @@
     body.role-kontributor .only-penuh { display: none !important; }
     body:not(.role-kontributor) .only-kontrib { display: none !important; }
     .modal.readonly input, .modal.readonly select, .modal.readonly textarea { background: #f9fafb; pointer-events: none; }
+    /* ── MANAJEMEN PENGGUNA ── */
+    .um-add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .um-add input { flex: 1; min-width: 200px; }
+    .um-add input, .um-add select, .um-row select {
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: .85rem;
+      background: var(--bg); color: var(--text); outline: none; font-family: inherit;
+    }
+    .um-help { font-size: .74rem; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+    .um-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .um-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border); font-size: .84rem; }
+    .um-row:first-child { border-top: none; }
+    .um-row .um-mail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .um-row .um-tag { font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--accent-lt); color: var(--accent); white-space: nowrap; }
+    .um-row .um-tag.tg { background: #ecfdf5; color: #065f46; }
+    .um-row .um-tag.me { background: #f3f4f6; color: var(--muted); }
+    .um-row .um-del { border: none; background: none; cursor: pointer; font-size: 1rem; padding: 4px 6px; border-radius: 6px; color: var(--c-overdue); }
+    .um-row .um-del:hover { background: #fee2e2; }
+    .um-row .um-del:disabled { opacity: .25; cursor: default; background: none; }
     .tg-code { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: .2em; font-weight: 700; background: #f3f4f6; padding: 8px 14px; border-radius: 8px; display: inline-block; margin: 6px 0; }
 
     .notes-text { font-size: .75rem; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -686,6 +704,7 @@
       <div class="sync-dot loading" id="syncDot"></div>
       <span id="syncLabel">Menghubungkan…</span>
     </div>
+    <button class="btn-tg" id="btnUsers" onclick="openUsersModal()" title="Tambah, ubah peran, atau hapus pengguna dashboard">👥 Pengguna</button>
     <button class="btn-tg" id="btnTg" onclick="openTgModal()" title="Terima notifikasi status konten lewat Telegram">🔔 Hubungkan Telegram</button>
     <span id="userEmailLabel" style="font-size:.75rem; color:var(--muted);"></span>
     <button class="btn-logout" onclick="signOut()">Keluar</button>
@@ -966,6 +985,31 @@
   </div>
 </div>
 
+<!-- MODAL MANAJEMEN PENGGUNA (khusus admin, SETUP.md §11) -->
+<div class="modal-overlay" id="usersOverlay">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <h2>👥 Pengguna Dashboard</h2>
+      <button class="modal-close" onclick="closeUsersModal()">✕</button>
+    </div>
+    <div class="um-add">
+      <input type="email" id="umEmail" placeholder="email@gmail.com" autocomplete="off" onkeydown="if(event.key==='Enter')addUser()">
+      <select id="umPeran">
+        <option value="kontributor">Kontributor</option>
+        <option value="editor">Editor</option>
+        <option value="admin">Admin</option>
+      </select>
+      <button class="btn btn-primary btn-sm" id="umAddBtn" onclick="addUser()">＋ Tambah</button>
+    </div>
+    <div class="um-help">
+      <b>Admin</b>: akses penuh + kelola pengguna · <b>Editor</b>: akses penuh (edit, review, statistik) ·
+      <b>Kontributor</b>: hanya mengajukan konten &amp; melihat pengajuannya sendiri.
+      Perubahan berlaku di permintaan berikutnya orang itu (paling lambat saat ia memuat ulang dashboard).
+    </div>
+    <div id="umList" class="um-list"></div>
+  </div>
+</div>
+
 <!-- MODAL HUBUNGKAN TELEGRAM -->
 <div class="modal-overlay" id="tgOverlay">
   <div class="modal" style="max-width:460px">
@@ -1131,6 +1175,7 @@ function applyRole() {
   tg.classList.toggle('show', k);
   tg.classList.toggle('linked', !!ME.telegram);
   tg.textContent = ME.telegram ? '🔔 Telegram tertaut' : '🔔 Hubungkan Telegram';
+  document.getElementById('btnUsers').classList.toggle('show', !!ME.admin);
   renderBanner();
 }
 
@@ -1743,6 +1788,70 @@ async function deleteContent() {
   } catch (e) {
     showToast('Gagal menghapus: ' + e.message, 'error');
   }
+}
+
+// ── MANAJEMEN PENGGUNA (khusus admin; aturan dijaga di Apps Script) ──
+const PERAN_LBL = { admin: 'Admin', editor: 'Editor', kontributor: 'Kontributor' };
+let UM_USERS = [];
+function renderUsers() {
+  const me = (ME.email || '').toLowerCase();
+  document.getElementById('umList').innerHTML = UM_USERS.map(u => {
+    const kunci = u.pemilik || u.email === me;
+    const why = u.pemilik ? 'Pemilik script selalu admin' : 'Akunmu sendiri tidak bisa diubah di sini';
+    const sel = kunci
+      ? `<span class="um-tag">${PERAN_LBL[u.peran]}</span>`
+      : `<select onchange="saveUserRole('${esc(u.email)}', this)">${Object.keys(PERAN_LBL).map(p =>
+          `<option value="${p}"${p === u.peran ? ' selected' : ''}>${PERAN_LBL[p]}</option>`).join('')}</select>`;
+    return `<div class="um-row">
+      <span class="um-mail" title="${esc(u.email)}">${esc(u.email)}</span>
+      ${u.pemilik ? '<span class="um-tag me">pemilik</span>' : u.email === me ? '<span class="um-tag me">kamu</span>' : ''}
+      ${u.telegram ? '<span class="um-tag tg" title="Telegram tertaut">🔔</span>' : ''}
+      ${sel}
+      <button class="um-del" title="${kunci ? why : 'Hapus pengguna'}" ${kunci ? 'disabled' : ''} onclick="deleteUser('${esc(u.email)}')">🗑</button>
+    </div>`;
+  }).join('') || '<div class="um-row">Belum ada pengguna.</div>';
+}
+async function openUsersModal() {
+  document.getElementById('usersOverlay').classList.add('active');
+  document.getElementById('umList').innerHTML = '<div class="um-row">Memuat…</div>';
+  try {
+    UM_USERS = (await atFetch('?action=users')).users || [];
+    renderUsers();
+  } catch (e) {
+    document.getElementById('umList').innerHTML = `<div class="um-row">Gagal memuat: ${esc(e.message)}</div>`;
+  }
+}
+function closeUsersModal() { document.getElementById('usersOverlay').classList.remove('active'); }
+async function userOp(body, pesan) {
+  const r = await atFetch('', 'USER', body);
+  UM_USERS = r.users || UM_USERS;
+  renderUsers();
+  showToast(pesan);
+}
+async function addUser() {
+  const inp = document.getElementById('umEmail'), btn = document.getElementById('umAddBtn');
+  const email = inp.value.trim().toLowerCase(), peran = document.getElementById('umPeran').value;
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) { showToast('Email tidak valid.', 'error'); inp.focus(); return; }
+  const ada = UM_USERS.find(u => u.email === email);
+  if (ada && !confirm(`${email} sudah terdaftar sebagai ${PERAN_LBL[ada.peran]}. Ganti jadi ${PERAN_LBL[peran]}?`)) return;
+  btn.disabled = true;
+  try {
+    await userOp({ op: 'simpan', email, peran }, `${email} ditambahkan sebagai ${PERAN_LBL[peran]}.`);
+    inp.value = '';
+  } catch (e) { showToast('Gagal: ' + e.message, 'error'); }
+  btn.disabled = false;
+}
+async function saveUserRole(email, sel) {
+  const u = UM_USERS.find(x => x.email === email), peran = sel.value;
+  if (!confirm(`Ubah peran ${email} dari ${PERAN_LBL[u.peran]} menjadi ${PERAN_LBL[peran]}?`)) { sel.value = u.peran; return; }
+  sel.disabled = true;
+  try { await userOp({ op: 'simpan', email, peran }, `Peran ${email} sekarang ${PERAN_LBL[peran]}.`); }
+  catch (e) { showToast('Gagal: ' + e.message, 'error'); sel.value = u.peran; sel.disabled = false; }
+}
+async function deleteUser(email) {
+  if (!confirm(`Hapus ${email} dari dashboard?\n\nIa tidak bisa login lagi. Konten yang pernah ia buat tetap ada; tautan Telegram-nya dihapus.`)) return;
+  try { await userOp({ op: 'hapus', email }, `${email} dihapus dari dashboard.`); }
+  catch (e) { showToast('Gagal: ' + e.message, 'error'); }
 }
 
 // ── HUBUNGKAN TELEGRAM (kode sekali-pakai, berlaku 30 menit) ──

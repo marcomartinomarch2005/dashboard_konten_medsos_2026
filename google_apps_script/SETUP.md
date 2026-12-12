@@ -339,6 +339,29 @@ Baris tim tanpa kode K-JPR tidak berubah perilakunya.
 
 ---
 
+## 11. Manajemen pengguna dari dashboard (khusus admin)
+
+Tombol **👥 Pengguna** di header (hanya tampil untuk admin) membuka daftar semua pengguna:
+tambah email baru beserta perannya, ganti peran lewat pilihan di tiap baris, atau hapus (🗑).
+
+| Peran | Disimpan di Script Property | Bisa apa |
+|---|---|---|
+| Admin | `ADMIN_EMAILS` (baru) | akses penuh + kelola pengguna |
+| Editor | `ALLOWED_EMAILS` | akses penuh (edit, review, statistik) |
+| Kontributor | `KONTRIBUTOR_EMAILS` | ajukan konten & lihat pengajuannya sendiri (§10) |
+
+- **Pemilik script** (akun yang men-deploy Web App) selalu admin, tidak perlu dicantumkan di daftar mana pun, dan tidak bisa diubah/dihapus dari dashboard. Ini pengaman agar tidak ada yang terkunci keluar.
+- Admin tidak bisa mengubah atau menghapus akunnya sendiri dari dashboard (minta admin lain, atau edit Script Properties).
+- Satu email hanya punya satu peran; mengganti peran memindahkannya antar-daftar.
+- Menghapus pengguna: ia tidak bisa login lagi (permintaan berikutnya ditolak), konten buatannya tetap ada, tautan Telegram-nya dihapus dari tab `telegram_users`.
+- Setiap tambah/ubah/hapus tercatat di tab `log_aktivitas` (aksi `tambah pengguna` / `ubah peran` / `hapus pengguna`) dan **selalu** dikirim ke Telegram, termasuk yang dilakukan pemilik.
+- Script Properties tetap bisa diedit langsung seperti sebelumnya; panel dashboard hanya cara yang lebih mudah.
+
+Aktivasi: tempel `Code.gs` terbaru → Save → deploy *New version*. Tidak ada property wajib
+baru; isi `ADMIN_EMAILS` hanya kalau ingin admin selain pemilik (atau tambahkan lewat panel).
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:
