@@ -201,6 +201,43 @@ belum ada; abu-abu putus-putus = belum tayang. Di bawah status "Sudah Tayang" ad
 
 ---
 
+## 9. Audit log — siapa menambah, mengubah, menghapus konten
+
+Sejak `Code.gs` versi 12 Des 2026, setiap simpan dari dashboard dicatat atas nama **email Google
+yang login** (diambil server dari `id_token` yang sudah diverifikasi, bukan dari isian browser,
+jadi tidak bisa dipalsukan).
+
+Isinya:
+- **Kolom baru di tab `konten_kalender`:** `dibuat_oleh`, `dibuat_pada`, `diubah_oleh`,
+  `diubah_pada`. Ditambahkan otomatis di ujung kanan tanpa menggeser kolom lama. Di dashboard,
+  modal **Edit** menampilkan "Dibuat oleh … / Terakhir diubah oleh …".
+- **Tab baru `log_aktivitas`** (dibuat otomatis saat aksi pertama): satu baris per aksi berisi
+  `waktu | email | aksi | id | judul | perubahan`.
+  - `tambah`: isian awal konten.
+  - `ubah`: hanya field yang berubah, format `status: "Naskah" → "Desain"`. Simpan tanpa perubahan
+    tidak dicatat.
+  - `hapus`: isi lengkap baris sebelum dihapus (JSON), supaya bisa dipulihkan manual.
+- Penyimpanan dikunci (`LockService`) supaya dua orang yang menyimpan bersamaan tidak saling tabrak.
+
+Aktivasi (sekali):
+1. **Tempel `Code.gs` terbaru** ke editor Apps Script → Save.
+2. **Deploy ulang Web App** (Deploy → Manage deployments → ✏️ → Version: *New version* → Deploy).
+3. Muat ulang dashboard. Kolom audit muncul pada permintaan pertama; tab `log_aktivitas` muncul
+   saat ada yang menyimpan.
+
+Batasan:
+- Hanya mencatat **mulai aktivasi**. Konten lama tampil "Pembuat/pengubah belum tercatat" sampai
+  ada yang mengubahnya.
+- Edit **langsung di Google Sheets** (bukan lewat dashboard) tidak masuk log ini; lihat
+  *File → Version history* di Sheets. Supaya log lengkap, batasi akses edit Sheet ke owner saja
+  dan beri anggota tim akses lewat dashboard (`ALLOWED_EMAILS`).
+- Jangan mengedit atau menghapus baris di `log_aktivitas`. Kalau perlu lebih ketat, pasang
+  *Data → Protect sheets and ranges* pada tab itu (hanya owner yang boleh edit; script jalan
+  sebagai owner sehingga tetap bisa menulis).
+- Nama tab bisa diganti lewat Script Property `LOG_TAB` (opsional).
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:

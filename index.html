@@ -369,6 +369,9 @@
     .src-none { background: #fef3c7; color: #92400e; } .src-wait { background: #f3f4f6; color: #6b7280; }
     .pub-hint { font-size: .72rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
     .pub-hint.warn { color: #92400e; }
+    .audit-info { font-size: .72rem; color: var(--muted); line-height: 1.5; margin: 4px 0 10px; }
+    .audit-info:empty { display: none; }
+    .audit-info b { color: var(--text, #374151); font-weight: 600; }
     .pub-hint code { background: #eef2ff; padding: 0 4px; border-radius: 3px; font-size: .7rem; }
     @media (max-width: 640px) { .pub-box { grid-column: span 1; } .pub-row { grid-template-columns: 1fr auto; } .pub-row .pf { grid-column: span 2; } .pub-row .sub { grid-column: span 2; } }
     .form-actions .spacer { flex: 1; }
@@ -856,6 +859,7 @@
         <textarea id="inputNotes" placeholder="Momen, agenda, atau catatan lain…"></textarea>
       </div>
     </div>
+    <div class="audit-info" id="auditInfo"></div>
     <div class="form-actions">
       <button class="btn btn-primary" id="btnSave" onclick="saveContent()">Simpan</button>
       <button class="btn btn-ghost" onclick="closeModal()">Batal</button>
@@ -1042,7 +1046,12 @@ function toRow(rec) {
     tanggal_asal: f.tanggal_asal || '',
     drive_folder: f.drive_folder_url || '',
     drive_folder_url: f.drive_folder_url || '',
-    links:        parseLinks(f.link_publikasi)   // link manual per platform (kolom link_publikasi)
+    links:        parseLinks(f.link_publikasi),  // link manual per platform (kolom link_publikasi)
+    // audit: diisi Apps Script dari email login, read-only di dashboard
+    dibuat_oleh:  f.dibuat_oleh  || '',
+    dibuat_pada:  f.dibuat_pada  || '',
+    diubah_oleh:  f.diubah_oleh  || '',
+    diubah_pada:  f.diubah_pada  || ''
   };
 }
 
@@ -1345,6 +1354,7 @@ function openAddModal(date = '') {
   document.getElementById('inputDriveFolder').value  = '';
   pubDraft = {};
   renderPubBox();
+  renderAuditInfo(null);
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'none';
@@ -1365,10 +1375,31 @@ function openEditModal(recId) {
   document.getElementById('inputDriveFolder').value  = d.drive_folder;
   pubDraft = { ...d.links };
   renderPubBox();
+  renderAuditInfo(d);
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'inline-flex';
   document.getElementById('modalOverlay').classList.add('active');
+}
+
+// Info "dibuat/diubah oleh" di modal Edit. Riwayat lengkap ada di tab log_aktivitas Google Sheets.
+function fmtAuditTime(s) {
+  const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return s || '';
+  const bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+m[2] - 1];
+  return `${+m[3]} ${bln} ${m[1]}, ${m[4]}.${m[5]}`;
+}
+function renderAuditInfo(d) {
+  const el = document.getElementById('auditInfo');
+  if (!el) return;
+  if (!d || (!d.dibuat_oleh && !d.diubah_oleh)) {
+    el.innerHTML = d ? 'Pembuat/pengubah belum tercatat (konten dibuat sebelum audit log aktif).' : '';
+    return;
+  }
+  const parts = [];
+  if (d.dibuat_oleh) parts.push(`Dibuat oleh <b>${esc(d.dibuat_oleh)}</b>${d.dibuat_pada ? ' · ' + esc(fmtAuditTime(d.dibuat_pada)) : ''}`);
+  if (d.diubah_oleh) parts.push(`Terakhir diubah oleh <b>${esc(d.diubah_oleh)}</b>${d.diubah_pada ? ' · ' + esc(fmtAuditTime(d.diubah_pada)) : ''}`);
+  el.innerHTML = parts.join('<br>');
 }
 
 function closeModal() {

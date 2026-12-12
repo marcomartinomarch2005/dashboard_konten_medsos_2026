@@ -63,6 +63,51 @@ function authorizeRequest_(e) {
 // Link otomatis tetap dari tab statistik (syncRepliz); yang manual menang di dashboard.
 var COLUMNS = ['id', 'judul', 'tanggal', 'format', 'platform', 'status', 'catatan', 'tanggal_asal', 'drive_folder_url', 'link_publikasi'];
 
+// --- AUDIT (siapa membuat/mengubah) ---
+// Kolom audit diisi SERVER dari email hasil verifikasi id_token, tidak pernah dari isian browser.
+// Sengaja dipisah dari COLUMNS supaya tidak bisa ditimpa lewat PATCH.
+var AUDIT_COLS = ['dibuat_oleh', 'dibuat_pada', 'diubah_oleh', 'diubah_pada'];
+var ALL_COLS = COLUMNS.concat(AUDIT_COLS);
+// Tab log: satu baris per aksi (tambah/ubah/hapus), hanya ditambah, tidak pernah diubah oleh script.
+function LOG_TAB_() { return cfg_('LOG_TAB') || 'log_aktivitas'; }
+var LOG_COLS = ['waktu', 'email', 'aksi', 'id', 'judul', 'perubahan'];
+var LOG_MAX_CELL = 45000; // batas sel Sheets 50.000 karakter
+
+function nowStr_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+}
+
+/** Nilai sel → teks untuk dibandingkan/dicatat (tanggal jadi yyyy-MM-dd seperti di dashboard). */
+function normVal_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return v === null || v === undefined ? '' : String(v);
+}
+
+function logSheet_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID_());
+  var sh = ss.getSheetByName(LOG_TAB_());
+  if (!sh) {
+    sh = ss.insertSheet(LOG_TAB_());
+    sh.getRange(1, 1, 1, LOG_COLS.length).setValues([LOG_COLS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:F').setNumberFormat('@');   // simpan sebagai teks (waktu tidak dikonversi)
+    sh.setColumnWidth(6, 480);
+  }
+  return sh;
+}
+
+/** Catat satu aksi. Gagal mencatat tidak boleh menggagalkan aksi utamanya. */
+function writeLog_(email, aksi, id, judul, perubahan) {
+  try {
+    var teks = String(perubahan || '');
+    if (teks.length > LOG_MAX_CELL) teks = teks.slice(0, LOG_MAX_CELL) + '\n…(dipotong)';
+    logSheet_().appendRow([nowStr_(), email || '', aksi, String(id || ''), String(judul || ''), teks]);
+  } catch (err) {
+    Logger.log('writeLog_ gagal: ' + err);
+  }
+}
+// ----------------------------------------------------------------
+
 var headerChecked_ = false;
 function getSheet_() {
   var ss = SpreadsheetApp.openById(SHEET_ID_());
@@ -76,7 +121,7 @@ function getSheet_() {
 function ensureColumns_(sheet) {
   var lastCol = Math.max(sheet.getLastColumn(), 1);
   var header = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
-  var missing = COLUMNS.filter(function (c) { return header.indexOf(c) === -1; });
+  var missing = ALL_COLS.filter(function (c) { return header.indexOf(c) === -1; });
   if (missing.length) sheet.getRange(1, lastCol + 1, 1, missing.length).setValues([missing]);
 }
 
@@ -84,8 +129,8 @@ function headerIndex_(sheet) {
   var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   var colIdx = {}, width = 0;
   header.forEach(function (h, i) { colIdx[h] = i; });
-  // lebar = sampai kolom COLUMNS paling kanan, supaya kolom lain di kanannya (mis. rumus) tidak ikut ditimpa
-  COLUMNS.forEach(function (c) { if (colIdx[c] !== undefined) width = Math.max(width, colIdx[c] + 1); });
+  // lebar = sampai kolom COLUMNS/AUDIT_COLS paling kanan, supaya kolom lain di kanannya (mis. rumus) tidak ikut ditimpa
+  ALL_COLS.forEach(function (c) { if (colIdx[c] !== undefined) width = Math.max(width, colIdx[c] + 1); });
   return { width: width, colIdx: colIdx };
 }
 
@@ -110,6 +155,13 @@ function readAllRows_() {
         v = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
       }
       fields[c] = v === null || v === undefined ? '' : v;
+    });
+    // kolom audit (read-only bagi dashboard); *_pada ditampilkan lengkap dengan jam
+    AUDIT_COLS.forEach(function (c) {
+      if (colIdx[c] === undefined) return;
+      var v = row[colIdx[c]];
+      if (v instanceof Date) v = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+      fields[c] = v === null || v === undefined ? '' : String(v);
     });
     rows.push({ id: String(row[colIdx['id']]), fields: fields, _row: r + 1 });
   }
@@ -150,67 +202,106 @@ function doGet(e) {
  */
 function doPost(e) {
   try {
-    if (!authorizeRequest_(e)) return jsonOutput_({ error: 'unauthorized' });
+    var email = authorizeRequest_(e);
+    if (!email) return jsonOutput_({ error: 'unauthorized' });
     var payload = JSON.parse(e.postData.contents);
     var method = (payload._method || 'POST').toUpperCase();
     var id = (e.parameter && e.parameter.id) || payload.id || '';
     var fields = payload.fields || {};
 
-    if (method === 'POST') {
-      return jsonOutput_(createRecord_(fields));
-    } else if (method === 'PATCH') {
-      if (!id) return jsonOutput_({ error: 'Missing id untuk update' });
-      return jsonOutput_(updateRecord_(id, fields));
-    } else if (method === 'DELETE') {
-      if (!id) return jsonOutput_({ error: 'Missing id untuk delete' });
-      deleteRecord_(id);
-      return jsonOutput_({ deleted: true, id: id });
+    // Kunci supaya dua editor yang menyimpan bersamaan tidak saling geser nomor baris / log.
+    var lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      if (method === 'POST') {
+        return jsonOutput_(createRecord_(fields, email));
+      } else if (method === 'PATCH') {
+        if (!id) return jsonOutput_({ error: 'Missing id untuk update' });
+        return jsonOutput_(updateRecord_(id, fields, email));
+      } else if (method === 'DELETE') {
+        if (!id) return jsonOutput_({ error: 'Missing id untuk delete' });
+        deleteRecord_(id, email);
+        return jsonOutput_({ deleted: true, id: id });
+      }
+      return jsonOutput_({ error: 'Unknown method: ' + method });
+    } finally {
+      lock.releaseLock();
     }
-    return jsonOutput_({ error: 'Unknown method: ' + method });
   } catch (err) {
     return jsonOutput_({ error: String(err) });
   }
 }
 
-function createRecord_(fields) {
+function createRecord_(fields, email) {
   var sheet = getSheet_();
   var id = Utilities.getUuid();
   var h = headerIndex_(sheet);   // ikuti urutan header di sheet, bukan urutan COLUMNS
+  var waktu = nowStr_();
   var row = [];
   for (var i = 0; i < h.width; i++) row.push('');
   COLUMNS.forEach(function (c) {
     if (h.colIdx[c] === undefined) return;
     row[h.colIdx[c]] = c === 'id' ? id : (fields[c] !== undefined ? fields[c] : '');
   });
+  var audit = { dibuat_oleh: email || '', dibuat_pada: waktu, diubah_oleh: email || '', diubah_pada: waktu };
+  AUDIT_COLS.forEach(function (c) { if (h.colIdx[c] !== undefined) row[h.colIdx[c]] = audit[c]; });
   sheet.appendRow(row);
-  return { id: id, fields: fields };
+
+  var isi = COLUMNS.filter(function (c) { return c !== 'id' && normVal_(fields[c]) !== ''; })
+    .map(function (c) { return c + ': ' + normVal_(fields[c]); });
+  writeLog_(email, 'tambah', id, fields.judul, isi.join('\n'));
+
+  var out = {};
+  Object.keys(fields).forEach(function (k) { out[k] = fields[k]; });
+  Object.keys(audit).forEach(function (k) { out[k] = audit[k]; });
+  return { id: id, fields: out };
 }
 
-function updateRecord_(id, fields) {
+function updateRecord_(id, fields, email) {
   var sheet = getSheet_();
   var rowIdx = findRowIndexById_(id);
   if (rowIdx === -1) throw new Error('Record ' + id + ' tidak ditemukan');
 
   var h = headerIndex_(sheet), colIdx = h.colIdx;
   var current = sheet.getRange(rowIdx, 1, 1, h.width).getValues()[0];
+  var judulLama = normVal_(current[colIdx['judul']]);
 
+  // Dashboard selalu mengirim semua isian form; catat hanya yang benar-benar berubah.
+  var diff = [];
   Object.keys(fields).forEach(function (key) {
-    if (key === 'id' || COLUMNS.indexOf(key) === -1 || colIdx[key] === undefined) return; // abaikan kolom tak dikenal (mis. field lama Airtable)
+    if (key === 'id' || COLUMNS.indexOf(key) === -1 || colIdx[key] === undefined) return; // abaikan kolom tak dikenal (mis. field lama Airtable) & kolom audit
+    var lama = normVal_(current[colIdx[key]]), baru = normVal_(fields[key]);
+    if (lama === baru) return;
+    diff.push(key + ': "' + lama + '" → "' + baru + '"');
     current[colIdx[key]] = fields[key];
   });
 
-  sheet.getRange(rowIdx, 1, 1, h.width).setValues([current]);
+  if (diff.length) {
+    if (colIdx['diubah_oleh'] !== undefined) current[colIdx['diubah_oleh']] = email || '';
+    if (colIdx['diubah_pada'] !== undefined) current[colIdx['diubah_pada']] = nowStr_();
+    sheet.getRange(rowIdx, 1, 1, h.width).setValues([current]);
+    writeLog_(email, 'ubah', id, normVal_(current[colIdx['judul']]) || judulLama, diff.join('\n'));
+  }
 
   var merged = {};
-  COLUMNS.forEach(function (c) { if (c !== 'id' && colIdx[c] !== undefined) merged[c] = current[colIdx[c]]; });
-  return { id: id, fields: merged };
+  ALL_COLS.forEach(function (c) { if (c !== 'id' && colIdx[c] !== undefined) merged[c] = current[colIdx[c]]; });
+  AUDIT_COLS.forEach(function (c) { if (merged[c] instanceof Date) merged[c] = Utilities.formatDate(merged[c], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'); });
+  return { id: id, fields: merged, changed: diff.length };
 }
 
-function deleteRecord_(id) {
+function deleteRecord_(id, email) {
   var sheet = getSheet_();
   var rowIdx = findRowIndexById_(id);
   if (rowIdx === -1) throw new Error('Record ' + id + ' tidak ditemukan');
+
+  // Simpan isi lengkap baris di log sebelum dihapus, supaya bisa dipulihkan manual.
+  var h = headerIndex_(sheet), colIdx = h.colIdx;
+  var current = sheet.getRange(rowIdx, 1, 1, h.width).getValues()[0];
+  var snap = {};
+  ALL_COLS.forEach(function (c) { if (colIdx[c] !== undefined) snap[c] = normVal_(current[colIdx[c]]); });
+
   sheet.deleteRow(rowIdx);
+  writeLog_(email, 'hapus', id, snap.judul, 'isi sebelum dihapus: ' + JSON.stringify(snap));
 }
 
 function jsonOutput_(obj) {
