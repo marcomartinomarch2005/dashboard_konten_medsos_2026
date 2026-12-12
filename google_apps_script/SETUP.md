@@ -363,6 +363,38 @@ baru; isi `ADMIN_EMAILS` hanya kalau ingin admin selain pemilik (atau tambahkan 
 
 ---
 
+## 12. Laporan Kinerja Media Sosial (📑 Laporan)
+
+Tombol **📑 Laporan** di toolbar (Admin, Editor, Viewer; tidak untuk Kontributor) membuka
+laporan siap cetak berkop BBPOM di Jayapura.
+
+**Pengaturan:**
+- **Periode**: Bulan ini, Bulan lalu, 30/7 hari terakhir, Triwulan, Semester, Tahun ini, atau tanggal bebas (mulai–selesai).
+- **Platform**: Instagram, Facebook, TikTok, YouTube (centang yang mana saja).
+- **Bagian opsional** (bisa dimatikan): banding periode sebelumnya, konten terbaik, rencana vs realisasi, catatan analisis.
+- Pilihan platform, bagian opsional, dan preset periode diingat di browser masing-masing.
+
+**Isi laporan:**
+1. **Ringkasan** — konten tayang, views, reach, interaksi, ER, pertumbuhan pengikut (+ naik/turun vs periode sebelumnya bila banding aktif).
+2. **Kinerja per platform** — tabel per platform + grafik views per platform dan tren harian akun.
+3. *(opsional)* **Konten terbaik** — 10 teratas menurut views.
+4. *(opsional)* **Rencana vs realisasi** — baris kalender di periode itu (tanpa pengajuan yang belum disetujui) vs yang benar-benar tayang, daftar yang belum tayang, dan jumlah konten di luar kalender.
+5. *(opsional)* **Catatan analisis** — kalimat kesimpulan dari angka; **bisa diedit langsung** sebelum dicetak.
+
+**Cetak / PDF:** tombol *🖨 Cetak / Simpan PDF* → pilih printer atau *Save as PDF* (A4 tegak).
+Nama file otomatis `Laporan Kinerja Medsos BBPOM Jayapura <mulai> sd <selesai>`.
+
+**Cara menghitung (tertulis juga di kaki laporan):**
+- Pembanding = periode dengan panjang sama tepat sebelum periode terpilih. Kalau periode pembanding belum punya data unggahan (mis. sebelum sinkron Repliz dimulai), perbandingan tidak ditampilkan.
+- Views/reach/interaksi per unggahan adalah angka kumulatif per sinkron terakhir, dihitung ke tanggal tayangnya.
+- Pertumbuhan pengikut = pengikut snapshot terakhir ≤ tanggal selesai dikurangi snapshot terakhir sebelum tanggal mulai (tab `statistik_akun`). Kalau riwayat baru mulai di tengah periode, angkanya diberi tanda `*` dengan keterangan "sejak …".
+- Data diambil dari tab `statistik`, `statistik_harian`, `statistik_akun` (sinkron 06.00 & 18.00 WIT). Laporan hanya selengkap riwayat sinkron.
+
+Aktivasi: tempel `Code.gs` terbaru → deploy *New version* (riwayat pengikut ditambahkan ke
+respons statistik) dan pastikan `index.html` terbaru sudah ter-push.
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:

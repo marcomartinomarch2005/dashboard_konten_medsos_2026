@@ -324,6 +324,62 @@
     body:not(.role-kontributor) .only-kontrib { display: none !important; }
     body.role-viewer .no-viewer { display: none !important; }
     .modal.readonly input, .modal.readonly select, .modal.readonly textarea { background: #f9fafb; pointer-events: none; }
+    /* ── LAPORAN KINERJA ── */
+    .rp-overlay { display: none; position: fixed; inset: 0; z-index: 900; background: #e9ecf2; overflow-y: auto; }
+    .rp-overlay.active { display: block; }
+    .rp-controls { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid var(--border); padding: 10px 20px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+    .rp-ctl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 900px; margin: 0 auto; padding: 3px 0; font-size: .82rem; }
+    .rp-ctl-row .grow { flex: 1; }
+    .rp-ctl-row label { font-weight: 600; color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
+    .rp-ctl-row select, .rp-ctl-row input[type=date] { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .82rem; font-family: inherit; background: var(--bg); }
+    .rp-pfs { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .rp-pfs label { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 20px; cursor: pointer; text-transform: none; letter-spacing: 0; font-size: .8rem; color: var(--text); background: #fff; }
+    .rp-pfs label i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .rp-page { width: 210mm; max-width: calc(100% - 24px); min-height: 297mm; margin: 20px auto 40px; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.08); padding: 16mm 15mm; color: #1e2230; font-size: 10.5pt; line-height: 1.45; }
+    .rp-kop { display: flex; align-items: center; gap: 14px; border-bottom: 3px double #1e3a8a; padding-bottom: 10px; margin-bottom: 14px; }
+    .rp-kop .logo { width: 46px; height: 46px; border-radius: 10px; background: #1e3a8a; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 13pt; flex-shrink: 0; }
+    .rp-kop .inst { font-size: 9pt; letter-spacing: .08em; text-transform: uppercase; color: #475569; }
+    .rp-kop h1 { font-size: 15pt; margin: 2px 0 0; color: #0f172a; }
+    .rp-meta { display: grid; grid-template-columns: 120px 1fr; gap: 2px 10px; font-size: 9.5pt; margin-bottom: 14px; }
+    .rp-meta span:nth-child(odd) { color: #64748b; }
+    .rp-page h2 { font-size: 11.5pt; color: #1e3a8a; margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; break-after: avoid; }
+    .rp-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .rp-kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+    .rp-kpi .l { font-size: 8pt; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+    .rp-kpi .n { font-size: 16pt; font-weight: 800; margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .rp-kpi .d { font-size: 8.5pt; color: #64748b; }
+    .rp-up { color: #047857; font-weight: 700; } .rp-down { color: #b91c1c; font-weight: 700; } .rp-flat { color: #64748b; font-weight: 700; }
+    .rp-table { width: 100%; border-collapse: collapse; font-size: 9pt; font-variant-numeric: tabular-nums; }
+    .rp-table th { background: #f1f5f9; text-align: left; font-weight: 700; padding: 5px 6px; border-bottom: 1px solid #cbd5e1; font-size: 8pt; text-transform: uppercase; letter-spacing: .03em; color: #475569; }
+    .rp-table td { padding: 5px 6px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
+    .rp-table .num { text-align: right; white-space: nowrap; }
+    .rp-table tr { break-inside: avoid; }
+    .rp-table tfoot td { font-weight: 700; border-top: 1px solid #cbd5e1; background: #f8fafc; }
+    .rp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .rp-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .rp-chart { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+    .rp-chart .t { font-size: 8.5pt; font-weight: 700; color: #475569; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .rp-chart svg { width: 100%; height: auto; display: block; }
+    .rp-chart svg text { font-size: 9px; fill: #64748b; }
+    .rp-plan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+    .rp-note { border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px 12px; background: #f8fafc; outline: none; }
+    .rp-note:focus { border-color: var(--accent); background: #fff; }
+    .rp-note p { margin: 0 0 6px; } .rp-note p:last-child { margin: 0; }
+    .rp-hint { font-size: 8pt; color: #94a3b8; margin-top: 4px; }
+    .rp-foot { margin-top: 18px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 8pt; color: #64748b; }
+    .rp-empty { padding: 30px; text-align: center; color: #64748b; }
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      /* #reportOverlay ada di dalam #appRoot: sembunyikan semua kecuali jalur ke laporan */
+      body.rp-printing { background: #fff !important; }
+      body.rp-printing > *:not(#appRoot), body.rp-printing #appRoot > *:not(#reportOverlay) { display: none !important; }
+      body.rp-printing #reportOverlay { position: static; display: block; background: #fff; overflow: visible; }
+      body.rp-printing .rp-controls, body.rp-printing .rp-hint { display: none !important; }
+      body.rp-printing .rp-page { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+      body.rp-printing .rp-note { border: none; background: none; padding: 0; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+
     /* ── MANAJEMEN PENGGUNA ── */
     .um-add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .um-add input { flex: 1; min-width: 200px; }
@@ -797,6 +853,7 @@
         <button type="button" id="viewCalBtn" onclick="setView('cal')">📅 Kalender</button>
         <button type="button" id="viewStatsBtn" onclick="setView('stats')">📊 Statistik</button>
       </div>
+      <button class="btn btn-ghost only-penuh" onclick="openReport()" title="Laporan kinerja media sosial: pilih periode & platform, cetak/simpan PDF">📑 Laporan</button>
       <button class="btn btn-ghost" onclick="loadData()">↻ Perbarui</button>
       <button id="btnAdd" class="btn btn-primary no-viewer" onclick="openAddModal()">＋ Tambah Konten</button>
     </div>
@@ -984,6 +1041,44 @@
       <button class="btn btn-ghost" onclick="closeReschedule()">Batal</button>
     </div>
   </div>
+</div>
+
+<!-- LAPORAN KINERJA (SETUP.md §12): halaman penuh, bisa dicetak / disimpan PDF -->
+<div class="rp-overlay" id="reportOverlay">
+  <div class="rp-controls">
+    <div class="rp-ctl-row">
+      <b style="font-size:.95rem">📑 Laporan Kinerja Media Sosial</b>
+      <span class="grow"></span>
+      <button class="btn btn-primary btn-sm" onclick="printReport()">🖨 Cetak / Simpan PDF</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeReport()">✕ Tutup</button>
+    </div>
+    <div class="rp-ctl-row">
+      <label>Periode</label>
+      <select id="rpPreset" onchange="rpApplyPreset()">
+        <option value="bulan_ini">Bulan ini</option>
+        <option value="bulan_lalu">Bulan lalu</option>
+        <option value="30">30 hari terakhir</option>
+        <option value="7">7 hari terakhir</option>
+        <option value="triwulan">Triwulan ini</option>
+        <option value="semester">Semester ini</option>
+        <option value="tahun">Tahun ini</option>
+        <option value="custom">Atur sendiri…</option>
+      </select>
+      <input type="date" id="rpFrom" onchange="rpCustom()"> <span>s.d.</span> <input type="date" id="rpTo" onchange="rpCustom()">
+      <label style="margin-left:10px">Platform</label>
+      <span id="rpPlatforms" class="rp-pfs"></span>
+    </div>
+    <div class="rp-ctl-row">
+      <label>Bagian opsional</label>
+      <span class="rp-pfs" id="rpOpts">
+        <label><input type="checkbox" data-opt="banding" onchange="rpOpt()"> Banding periode sebelumnya</label>
+        <label><input type="checkbox" data-opt="top" onchange="rpOpt()"> Konten terbaik</label>
+        <label><input type="checkbox" data-opt="rencana" onchange="rpOpt()"> Rencana vs realisasi</label>
+        <label><input type="checkbox" data-opt="analisis" onchange="rpOpt()"> Catatan analisis</label>
+      </span>
+    </div>
+  </div>
+  <div class="rp-page" id="reportDoc"></div>
 </div>
 
 <!-- MODAL MANAJEMEN PENGGUNA (khusus admin, SETUP.md §11) -->
@@ -1799,6 +1894,280 @@ async function deleteContent() {
   } catch (e) {
     showToast('Gagal menghapus: ' + e.message, 'error');
   }
+}
+
+// ── LAPORAN KINERJA (SETUP.md §12) ─────────────────────────
+// Semua angka dihitung di browser dari data statistik Repliz (STATS): postingan per tanggal tayang,
+// metrik harian akun, dan riwayat pengikut. Bagian opsional diingat di localStorage.
+const RP_PFS = ['instagram', 'facebook', 'tiktok', 'youtube'];
+const RP_OPTS = ['banding', 'top', 'rencana', 'analisis'];
+let RP = (() => {
+  try { const s = JSON.parse(localStorage.getItem('rp_cfg') || '{}');
+    return { preset: s.preset || 'bulan_ini', pfs: Array.isArray(s.pfs) && s.pfs.length ? s.pfs : RP_PFS.slice(),
+             opts: Object.assign({ banding: true, top: true, rencana: true, analisis: true }, s.opts || {}) };
+  } catch (e) { return { preset: 'bulan_ini', pfs: RP_PFS.slice(), opts: { banding: true, top: true, rencana: true, analisis: true } }; }
+})();
+const rpSave = () => { try { localStorage.setItem('rp_cfg', JSON.stringify({ preset: RP.preset, pfs: RP.pfs, opts: RP.opts })); } catch (e) {} };
+const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+const tglPanjang = iso => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${NAMA_BULAN[m - 1]} ${y}`; };
+function rentangLbl(a, b) {
+  if (a === b) return tglPanjang(a);
+  const [ya, ma, da] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number);
+  if (ya === yb && ma === mb) return `${da}–${tglPanjang(b)}`;
+  if (ya === yb) return `${da} ${NAMA_BULAN[ma - 1]} – ${tglPanjang(b)}`;
+  return `${tglPanjang(a)} – ${tglPanjang(b)}`;
+}
+
+async function openReport() {
+  document.getElementById('reportOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('rpPlatforms').innerHTML = RP_PFS.map(p =>
+    `<label><input type="checkbox" value="${p}" ${RP.pfs.includes(p) ? 'checked' : ''} onchange="rpPf()"><i style="background:${PF_INFO[p].c}"></i>${PF_INFO[p].n}</label>`).join('');
+  document.querySelectorAll('#rpOpts input').forEach(cb => { cb.checked = !!RP.opts[cb.dataset.opt]; });
+  document.getElementById('rpPreset').value = RP.preset;
+  if (RP.preset !== 'custom' || !document.getElementById('rpFrom').value) rpApplyPreset(false);
+  if (!STATS) { document.getElementById('reportDoc').innerHTML = '<div class="rp-empty">⏳ Memuat data statistik…</div>'; await loadStats(); }
+  renderReport();
+}
+function closeReport() {
+  document.getElementById('reportOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+function rpApplyPreset(render = true) {
+  const p = document.getElementById('rpPreset').value, y = +today.slice(0, 4), m = +today.slice(5, 7);
+  let from = today, to = today;
+  if (p === 'bulan_ini') from = today.slice(0, 8) + '01';
+  else if (p === 'bulan_lalu') { const py = m === 1 ? y - 1 : y, pm = m === 1 ? 12 : m - 1; from = isoDate(py, pm, 1); to = isoDate(py, pm, new Date(py, pm, 0).getDate()); }
+  else if (p === '30' || p === '7') from = addDays(today, -(+p - 1));
+  else if (p === 'triwulan') from = isoDate(y, Math.floor((m - 1) / 3) * 3 + 1, 1);
+  else if (p === 'semester') from = isoDate(y, m <= 6 ? 1 : 7, 1);
+  else if (p === 'tahun') from = isoDate(y, 1, 1);
+  if (p !== 'custom') { document.getElementById('rpFrom').value = from; document.getElementById('rpTo').value = to; }
+  RP.preset = p; rpSave();
+  if (render) renderReport();
+}
+function rpCustom() { document.getElementById('rpPreset').value = 'custom'; RP.preset = 'custom'; rpSave(); renderReport(); }
+function rpPf() { RP.pfs = [...document.querySelectorAll('#rpPlatforms input:checked')].map(c => c.value); rpSave(); renderReport(); }
+function rpOpt() { document.querySelectorAll('#rpOpts input').forEach(cb => { RP.opts[cb.dataset.opt] = cb.checked; }); rpSave(); renderReport(); }
+function printReport() {
+  const t = document.title, f = document.getElementById('rpFrom').value, e = document.getElementById('rpTo').value;
+  document.title = `Laporan Kinerja Medsos BBPOM Jayapura ${f} sd ${e}`;
+  document.body.classList.add('rp-printing');
+  const done = () => { document.body.classList.remove('rp-printing'); document.title = t; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 1500);   // cadangan untuk browser yang tidak memicu afterprint
+}
+
+/** Hitung metrik periode [from, to] untuk platform terpilih. */
+function rpHitung(from, to, pfs) {
+  const posts = ((STATS && STATS.posts) || []).filter(p => p.tanggal >= from && p.tanggal <= to && pfs.includes(p.platform));
+  const byKode = {};
+  allData.forEach(r => { const k = kodeOf(r); if (k) byKode[k] = r; });
+  const per = {};
+  pfs.forEach(pf => { per[pf] = { posts: 0, views: 0, reach: 0, inter: 0, interR: 0, fol: rpPengikut(pf, from, to) }; });
+  const groups = {};
+  posts.forEach(p => {
+    const x = per[p.platform];
+    x.posts++; x.views += +p.views || 0; x.reach += +p.reach || 0; x.inter += +p.interaksi || 0;
+    if (+p.reach > 0) x.interR += +p.interaksi || 0;
+    const norm = String(p.teks || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+    const key = p.kode || (p.tanggal + '|' + norm);
+    const g = groups[key] || (groups[key] = { key, kode: p.kode || '', row: p.kode ? byKode[p.kode] || null : null, tanggal: p.tanggal, teks: p.teks, posts: [], views: 0, reach: 0, inter: 0, interR: 0 });
+    g.posts.push(p); g.views += +p.views || 0; g.reach += +p.reach || 0; g.inter += +p.interaksi || 0;
+    if (+p.reach > 0) g.interR += +p.interaksi || 0;
+    if (p.tanggal < g.tanggal) g.tanggal = p.tanggal;
+  });
+  const gl = Object.values(groups).map(g => Object.assign(g, {
+    er: g.reach ? g.interR / g.reach : NaN,
+    judul: g.row ? g.row.judul : (g.teks || '(tanpa caption)').replace(/^[^A-Za-z0-9“"]+/, '').slice(0, 90),
+    platforms: RP_PFS.filter(pf => g.posts.some(p => p.platform === pf))
+  }));
+  Object.values(per).forEach(x => { x.er = x.reach ? x.interR / x.reach : NaN; });
+  const sum = k => Object.values(per).reduce((s, x) => s + x[k], 0);
+  const folD = Object.values(per).map(x => x.fol.delta).filter(v => v !== null);
+  const tot = { konten: gl.length, posts: posts.length, views: sum('views'), reach: sum('reach'), inter: sum('inter') };
+  tot.er = tot.reach ? sum('interR') / tot.reach : NaN;
+  tot.fol = folD.length ? folD.reduce((a, b) => a + b, 0) : null;
+  return { from, to, per, groups: gl, tot };
+}
+
+/** Pengikut akhir periode & pertambahannya, dari riwayat snapshot harian (tab statistik_akun). */
+function rpPengikut(pf, from, to) {
+  const s = ((STATS && STATS.followers) || []).filter(r => r.platform === pf).sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const akhir = s.filter(r => r.tanggal <= to).pop();
+  let awal = s.filter(r => r.tanggal < from).pop(), sejak = null;
+  if (!awal) { awal = s.find(r => r.tanggal >= from && r.tanggal <= to); if (awal) sejak = awal.tanggal; }
+  if (!akhir) return { akhir: null, delta: null, sejak: null };
+  return { akhir: akhir.pengikut, delta: awal && awal !== akhir ? akhir.pengikut - awal.pengikut : (awal ? 0 : null), sejak };
+}
+
+function rpDelta(cur, prev, mode = 'pct') {
+  if (prev === null || prev === undefined || cur === null || !isFinite(cur) || !isFinite(prev)) return '<span class="rp-flat">–</span>';
+  if (mode === 'pp') {                         // selisih poin persentase (ER)
+    const d = (cur - prev) * 100;
+    if (Math.abs(d) < 0.05) return '<span class="rp-flat">= tetap</span>';
+    return `<span class="${d > 0 ? 'rp-up' : 'rp-down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(1).replace('.', ',')} poin</span>`;
+  }
+  if (mode === 'abs') {
+    const d = cur - prev;
+    return d === 0 ? '<span class="rp-flat">= tetap</span>' : `<span class="${d > 0 ? 'rp-up' : 'rp-down'}">${d > 0 ? '▲' : '▼'} ${fmtN(Math.abs(d))}</span>`;
+  }
+  if (prev === 0) return cur > 0 ? '<span class="rp-up">▲ baru</span>' : '<span class="rp-flat">–</span>';
+  const r = (cur - prev) / prev;
+  if (Math.abs(r) < 0.0005) return '<span class="rp-flat">= tetap</span>';
+  return `<span class="${r > 0 ? 'rp-up' : 'rp-down'}">${r > 0 ? '▲' : '▼'} ${Math.abs(r * 100).toFixed(1).replace('.', ',')}%</span>`;
+}
+const rpSigned = v => v === null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + fmtN(Math.abs(v));
+
+function renderReport() {
+  const doc = document.getElementById('reportDoc');
+  if (!STATS || STATS.error) { doc.innerHTML = `<div class="rp-empty">Statistik belum tersedia. ${esc((STATS && STATS.error) || '')}</div>`; return; }
+  const from = document.getElementById('rpFrom').value, to = document.getElementById('rpTo').value;
+  const pfs = RP_PFS.filter(p => RP.pfs.includes(p)), o = RP.opts;
+  if (!from || !to || from > to) { doc.innerHTML = '<div class="rp-empty">Tanggal mulai harus sebelum atau sama dengan tanggal selesai.</div>'; return; }
+  if (!pfs.length) { doc.innerHTML = '<div class="rp-empty">Pilih minimal satu platform.</div>'; return; }
+
+  const len = daysBetween(from, to) + 1, pFrom = addDays(from, -len), pTo = addDays(from, -1);
+  const cur = rpHitung(from, to, pfs), prev0 = o.banding ? rpHitung(pFrom, pTo, pfs) : null;
+  // periode pembanding tanpa unggahan sama sekali = belum ada data (mis. sebelum sinkron Repliz dimulai), bukan nol
+  const prevKosong = !!prev0 && !prev0.tot.posts, prev = prevKosong ? null : prev0;
+  const T = cur.tot, P = prev && prev.tot;
+  const sync = STATS.sync && STATS.sync.time ? STATS.sync.time.replace('T', ' ').slice(0, 16) + ' WIT' : '(belum pernah)';
+
+  let h = `<div class="rp-kop"><div class="logo">POM</div><div>
+      <div class="inst">Balai Besar Pengawas Obat dan Makanan di Jayapura</div>
+      <h1>Laporan Kinerja Media Sosial</h1></div></div>
+    <div class="rp-meta">
+      <span>Periode</span><span><b>${rentangLbl(from, to)}</b> (${len} hari)</span>
+      <span>Platform</span><span>${pfs.map(p => PF_INFO[p].n).join(', ')}</span>
+      ${o.banding ? `<span>Pembanding</span><span>${rentangLbl(pFrom, pTo)}${prevKosong ? ' <i style="color:#b45309">(belum ada data unggahan, perbandingan tidak ditampilkan)</i>' : ''}</span>` : ''}
+      <span>Disusun</span><span>${tglPanjang(today)}${ME.email ? ' · ' + esc(ME.email) : ''}</span>
+      <span>Sumber data</span><span>Repliz, sinkron terakhir ${esc(sync)}</span>
+    </div>`;
+
+  // 1. Ringkasan
+  const kpi = (l, n, d, sub) => `<div class="rp-kpi"><div class="l">${l}</div><div class="n">${n}</div><div class="d">${prev ? d + ' <span style="color:#94a3b8">vs periode lalu</span>' : sub}</div></div>`;
+  h += `<h2>1. Ringkasan</h2><div class="rp-kpis">
+    ${kpi('Konten tayang', fmtN(T.konten), rpDelta(T.konten, P && P.konten), `${fmtN(T.posts)} unggahan di semua platform`)}
+    ${kpi('Total views', fmtN(T.views), rpDelta(T.views, P && P.views), 'tayangan semua unggahan')}
+    ${kpi('Total reach', fmtN(T.reach), rpDelta(T.reach, P && P.reach), 'akun terjangkau, dijumlah per unggahan')}
+    ${kpi('Interaksi', fmtN(T.inter), rpDelta(T.inter, P && P.inter), 'like + komentar + share + simpan')}
+    ${kpi('ER rata-rata', fmtPct(T.er), rpDelta(T.er, P && P.er, 'pp'), 'interaksi ÷ reach')}
+    ${kpi('Pertumbuhan pengikut', rpSigned(T.fol), rpDelta(T.fol, P && P.fol, 'abs'), 'selisih pengikut awal–akhir periode')}
+  </div>`;
+
+  // 2. Per platform
+  h += `<h2>2. Kinerja per platform</h2><table class="rp-table"><thead><tr>
+      <th>Platform</th><th class="num">Unggahan</th><th class="num">Views</th><th class="num">Reach</th><th class="num">Interaksi</th><th class="num">ER</th><th class="num">Pengikut</th><th class="num">± Pengikut</th>${prev ? '<th class="num">Views vs lalu</th>' : ''}
+    </tr></thead><tbody>`;
+  const catatanFol = [];
+  pfs.forEach(pf => {
+    const x = cur.per[pf], px = prev && prev.per[pf];
+    if (x.fol.sejak) catatanFol.push(`${PF_INFO[pf].n}: riwayat pengikut baru tersedia sejak ${tglPanjang(x.fol.sejak)}`);
+    h += `<tr><td><span class="rp-dot" style="background:${PF_INFO[pf].c}"></span>${PF_INFO[pf].n}</td>
+      <td class="num">${fmtN(x.posts)}</td><td class="num">${fmtN(x.views)}</td><td class="num">${fmtN(x.reach)}</td><td class="num">${fmtN(x.inter)}</td>
+      <td class="num">${fmtPct(x.er)}</td><td class="num">${x.fol.akhir === null ? '–' : fmtN(x.fol.akhir)}</td><td class="num">${rpSigned(x.fol.delta)}${x.fol.sejak ? '*' : ''}</td>
+      ${prev ? `<td class="num">${rpDelta(x.views, px.views)}</td>` : ''}</tr>`;
+  });
+  h += `</tbody><tfoot><tr><td>Total</td><td class="num">${fmtN(T.posts)}</td><td class="num">${fmtN(T.views)}</td><td class="num">${fmtN(T.reach)}</td><td class="num">${fmtN(T.inter)}</td><td class="num">${fmtPct(T.er)}</td><td class="num"></td><td class="num">${rpSigned(T.fol)}</td>${prev ? `<td class="num">${rpDelta(T.views, P.views)}</td>` : ''}</tr></tfoot></table>`;
+  if (catatanFol.length) h += `<div class="rp-hint" style="display:block;color:#64748b">* ${catatanFol.map(esc).join('; ')}.</div>`;
+  h += `<div class="rp-charts">${rpBarPlatform(cur, prev, pfs)}${pfs.map(pf => rpSpark(pf, from, to)).join('')}</div>`;
+
+  let no = 3;
+  // 3. Konten terbaik
+  if (o.top) {
+    const top = cur.groups.slice().sort((a, b) => b.views - a.views).slice(0, 10);
+    h += `<h2>${no++}. Konten terbaik (10 teratas menurut views)</h2>`;
+    h += !top.length ? '<div class="rp-empty">Belum ada unggahan di periode ini.</div>'
+      : `<table class="rp-table"><thead><tr><th>#</th><th>Tayang</th><th>Konten</th><th>Platform</th><th class="num">Views</th><th class="num">Reach</th><th class="num">Interaksi</th><th class="num">ER</th></tr></thead><tbody>` +
+        top.map((g, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${esc(fmtDateShort(g.tanggal))}</td><td>${esc(g.judul)}${g.row ? '' : ' <span style="color:#94a3b8">(di luar kalender)</span>'}</td>
+          <td style="white-space:nowrap">${g.platforms.map(p => `<span class="rp-dot" style="background:${PF_INFO[p].c}" title="${PF_INFO[p].n}"></span>`).join('')}</td>
+          <td class="num">${fmtN(g.views)}</td><td class="num">${fmtN(g.reach)}</td><td class="num">${fmtN(g.inter)}</td><td class="num">${fmtPct(g.er)}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  // 4. Rencana vs realisasi
+  let rencana = null;
+  if (o.rencana) {
+    const kodeTayang = new Set(((STATS && STATS.posts) || []).filter(p => p.kode && pfs.includes(p.platform)).map(p => p.kode));
+    const rows = allData.filter(r => r.tanggal >= from && r.tanggal <= to && r.status !== ST_DIAJUKAN && r.status !== ST_REVISI
+      && String(r.platform || '').split(',').some(x => pfs.includes(pfKey(x))));
+    const tayang = rows.filter(r => r.status === 'Posted' || kodeTayang.has(kodeOf(r)));
+    const belum = rows.filter(r => !tayang.includes(r));
+    const lewat = belum.filter(r => r.tanggal < today), datang = belum.filter(r => r.tanggal >= today);
+    const luar = cur.groups.filter(g => !g.row).length;
+    rencana = { total: rows.length, tayang: tayang.length, lewat: lewat.length, luar };
+    h += `<h2>${no++}. Rencana vs realisasi</h2><div class="rp-plan">
+      <div class="rp-kpi"><div class="l">Direncanakan</div><div class="n">${rows.length}</div><div class="d">baris kalender di periode ini</div></div>
+      <div class="rp-kpi"><div class="l">Sudah tayang</div><div class="n">${tayang.length}</div><div class="d">${rows.length ? fmtPct(tayang.length / rows.length) + ' dari rencana' : '–'}</div></div>
+      <div class="rp-kpi"><div class="l">Belum tayang</div><div class="n" style="color:${lewat.length ? '#b91c1c' : 'inherit'}">${lewat.length}</div><div class="d">tanggalnya sudah lewat${datang.length ? ` · ${datang.length} mendatang` : ''}</div></div>
+      <div class="rp-kpi"><div class="l">Di luar kalender</div><div class="n">${luar}</div><div class="d">konten tayang tanpa rencana</div></div>
+    </div>`;
+    if (belum.length) h += `<table class="rp-table"><thead><tr><th>Tanggal rencana</th><th>Konten belum tayang</th><th>Format</th><th>Status</th></tr></thead><tbody>` +
+      belum.sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map(r => `<tr><td style="white-space:nowrap">${esc(fmtDateShort(r.tanggal))}${r.tanggal < today ? ' <span class="rp-down">lewat</span>' : ''}</td><td>${esc(r.judul)}</td><td>${esc(r.format)}</td><td>${esc(statusLabel(r.status))}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  // 5. Catatan analisis (bisa diedit sebelum dicetak)
+  if (o.analisis) {
+    h += `<h2>${no++}. Catatan analisis</h2><div class="rp-note" contenteditable="true" spellcheck="false">${rpAnalisis(cur, prev, pfs, rencana, from, to).map(s => `<p>${s}</p>`).join('')}</div>
+      <div class="rp-hint">Teks di atas disusun otomatis dari angka dan bisa diedit langsung sebelum dicetak. Mengganti periode, platform, atau bagian opsional akan menyusunnya ulang.</div>`;
+  }
+
+  h += `<div class="rp-foot">Catatan metode: angka per unggahan (views, reach, interaksi) adalah angka kumulatif per sinkron terakhir dan dihitung ke tanggal tayangnya, sehingga unggahan di akhir periode bisa masih bertambah. Reach dijumlah per unggahan (satu akun bisa terhitung lebih dari sekali). Pertumbuhan pengikut dari riwayat snapshot harian akun. Dicetak dari Dashboard Konten BBPOM di Jayapura.</div>`;
+  doc.innerHTML = h;
+}
+
+function rpBarPlatform(cur, prev, pfs) {
+  const vals = pfs.map(pf => ({ pf, v: cur.per[pf].views, p: prev ? prev.per[pf].views : null }));
+  const max = Math.max(1, ...vals.map(x => Math.max(x.v, x.p || 0)));
+  const W = 300, rowH = prev ? 30 : 24, L = 70, R = 46, H = vals.length * rowH + 6;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Views per platform">`;
+  vals.forEach((x, i) => {
+    const y = i * rowH + 4, w = (W - L - R) * x.v / max;
+    s += `<text x="${L - 6}" y="${y + 11}" text-anchor="end">${PF_INFO[x.pf].n}</text>
+      <rect x="${L}" y="${y + 2}" width="${Math.max(1, w)}" height="12" rx="3" fill="${PF_INFO[x.pf].c}"/>
+      <text x="${L + w + 4}" y="${y + 12}">${fmtK(x.v)}</text>`;
+    if (prev) { const pw = (W - L - R) * (x.p || 0) / max;
+      s += `<rect x="${L}" y="${y + 17}" width="${Math.max(1, pw)}" height="5" rx="2" fill="#cbd5e1"/>`; }
+  });
+  return `<div class="rp-chart"><div class="t"><span>Views per platform</span>${prev ? '<span style="font-weight:400">abu-abu = periode lalu</span>' : ''}</div>${s}</svg></div>`;
+}
+function rpSpark(pf, from, to) {
+  const info = PF_INFO[pf];
+  const pts = ((STATS && STATS.daily) || []).filter(d => d.platform === pf && d.tanggal >= from && d.tanggal <= to).sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  const vals = pts.map(d => d[info.metric] || 0), total = vals.reduce((a, b) => a + b, 0);
+  const head = `<div class="t"><span><span class="rp-dot" style="background:${info.c}"></span>${info.n} · ${info.mlabel}</span><b>${total ? fmtN(total) : ''}</b></div>`;
+  if (!pts.length || !total) return `<div class="rp-chart">${head}<div class="rp-empty" style="padding:14px">Belum ada data harian</div></div>`;
+  const W = 300, H = 70, L = 4, R = 4, T = 6, B = 14, max = Math.max(...vals) || 1;
+  const sx = i => L + (W - L - R) * (pts.length === 1 ? .5 : i / (pts.length - 1)), sy = v => T + (H - T - B) * (1 - v / max);
+  return `<div class="rp-chart">${head}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${info.n} ${info.mlabel}">
+    <line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#e2e8f0"/>
+    <polyline points="${pts.map((d, i) => `${sx(i)},${sy(vals[i])}`).join(' ')}" fill="none" stroke="${info.c}" stroke-width="2" stroke-linejoin="round"/>
+    <text x="${L}" y="${H - 2}">${esc(fmtDateShort(pts[0].tanggal))}</text><text x="${W - R}" y="${H - 2}" text-anchor="end">${esc(fmtDateShort(pts[pts.length - 1].tanggal))}</text></svg></div>`;
+}
+
+/** Kalimat kesimpulan dari angka; sengaja datar & faktual supaya aman disunting. */
+function rpAnalisis(cur, prev, pfs, rencana, from, to) {
+  const T = cur.tot, P = prev && prev.tot, out = [];
+  const naik = (a, b) => { if (!P || !isFinite(a) || !isFinite(b) || b === 0) return ''; const r = (a - b) / b;
+    return Math.abs(r) < 0.0005 ? ', sama dengan periode sebelumnya' : `, ${r > 0 ? 'naik' : 'turun'} ${Math.abs(r * 100).toFixed(1).replace('.', ',')}% dibanding periode sebelumnya`; };
+  if (!T.posts) return [`Belum ada unggahan yang tercatat di ${pfs.map(p => PF_INFO[p].n).join(', ')} pada periode ${rentangLbl(from, to)}.`];
+  out.push(`Selama ${rentangLbl(from, to)}, akun media sosial BBPOM di Jayapura menayangkan <b>${fmtN(T.konten)} konten</b> (${fmtN(T.posts)} unggahan) di ${pfs.map(p => PF_INFO[p].n).join(', ')} dengan total <b>${fmtN(T.views)} views</b>${naik(T.views, P && P.views)}.`);
+  const urut = pfs.slice().sort((a, b) => cur.per[b].views - cur.per[a].views);
+  if (pfs.length > 1 && T.views) out.push(`${PF_INFO[urut[0]].n} menyumbang views terbanyak (${fmtPct(cur.per[urut[0]].views / T.views)} dari total), disusul ${PF_INFO[urut[1]].n} (${fmtPct(cur.per[urut[1]].views / T.views)}).`);
+  if (isFinite(T.er)) {
+    let s = `Engagement rate rata-rata ${fmtPct(T.er)}`;
+    if (P && isFinite(P.er)) { const d = (T.er - P.er) * 100; s += Math.abs(d) < 0.05 ? ', stabil dibanding periode sebelumnya' : `, ${d > 0 ? 'naik' : 'turun'} ${Math.abs(d).toFixed(1).replace('.', ',')} poin dibanding periode sebelumnya (${fmtPct(P.er)})`; }
+    const erPf = pfs.filter(p => isFinite(cur.per[p].er)).sort((a, b) => cur.per[b].er - cur.per[a].er);
+    if (erPf.length > 1) s += `; tertinggi di ${PF_INFO[erPf[0]].n} (${fmtPct(cur.per[erPf[0]].er)})`;
+    out.push(s + '.');
+  }
+  const best = cur.groups.slice().sort((a, b) => b.views - a.views)[0];
+  if (best) out.push(`Konten dengan views tertinggi adalah “${esc(best.judul)}” (${fmtN(best.views)} views, tayang ${esc(fmtDateShort(best.tanggal))}).`);
+  if (T.fol !== null) out.push(`Jumlah pengikut ${T.fol >= 0 ? 'bertambah' : 'berkurang'} <b>${fmtN(Math.abs(T.fol))}</b> di seluruh platform terpilih${P && P.fol !== null ? ` (periode sebelumnya ${rpSigned(P.fol)})` : ''}.`);
+  if (rencana && rencana.total) out.push(`Dari ${rencana.total} konten yang direncanakan, ${rencana.tayang} sudah tayang (${fmtPct(rencana.tayang / rencana.total)})${rencana.lewat ? `; ${rencana.lewat} konten melewati tanggal rencana dan belum tayang` : ''}${rencana.luar ? `. Ada ${rencana.luar} konten tayang di luar kalender` : ''}.`);
+  return out;
 }
 
 // ── MANAJEMEN PENGGUNA (khusus admin; aturan dijaga di Apps Script) ──

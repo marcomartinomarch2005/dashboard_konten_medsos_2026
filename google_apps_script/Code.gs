@@ -1062,7 +1062,10 @@ function readStats_(email) {
     return o;
   });
   var daily = readTab_(STAT_HARIAN_TAB, HARIAN_COLS).map(function (d) { return { tanggal: d.tanggal, platform: d.platform, reach: num_(d.reach), views: num_(d.views) }; });
-  return { posts: posts, accounts: accounts, daily: daily, sync: { time: cfg_('STATS_LAST_SYNC') || '', note: cfg_('STATS_LAST_NOTE') || '' } };
+  // riwayat pengikut per hari per platform, untuk pertumbuhan pengikut di Laporan Kinerja (SETUP.md §12)
+  var followers = akun.map(function (r) { return { tanggal: String(r.tanggal), platform: r.platform, pengikut: num_(r.pengikut) }; })
+    .filter(function (r) { return /^\d{4}-\d{2}-\d{2}$/.test(r.tanggal) && r.pengikut > 0; });
+  return { posts: posts, accounts: accounts, daily: daily, followers: followers, sync: { time: cfg_('STATS_LAST_SYNC') || '', note: cfg_('STATS_LAST_NOTE') || '' } };
 }
 
 /**
