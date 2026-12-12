@@ -266,6 +266,7 @@ function fmtTgl_(s) {
 }
 
 function notifyChange_(email, aksi, judul, notif, waktu) {
+  if (notif && notif.silent) return;
   if (String(cfg_('NOTIFY_CHANGES') || '').toLowerCase() === 'off') return;
   if (!notif.force && email && skipEmails_().indexOf(String(email).toLowerCase()) !== -1) return;
 
@@ -543,6 +544,9 @@ function doPost(e) {
       if (role === 'viewer') throw aksesDitolak_('akun viewer hanya bisa melihat, tidak bisa mengubah data.');
       if (method === 'POST') {
         return jsonOutput_(createRecord_(fields, email, role));
+      } else if (method === 'UPLOAD') {
+        if (!id) return jsonOutput_({ error: 'Missing id untuk upload file' });
+        return jsonOutput_(uploadFile_(id, payload, email, role));
       } else if (method === 'PATCH') {
         if (!id) return jsonOutput_({ error: 'Missing id untuk update' });
         return jsonOutput_(updateRecord_(id, fields, email, role));
@@ -568,12 +572,109 @@ function saringKontributor_(fields) {
   return out;
 }
 
+// --- UPLOAD FILE LANGSUNG KONTRIBUTOR (hybrid: upload maks 25 MB/file + link Drive cadangan) ---
+var UPLOAD_MAX_BYTES_ = 25 * 1024 * 1024;
+var UPLOAD_SUBFOLDERS_ = { konten: '01_KONTEN', narasi: '02_NARASI_LAPORAN' };
+
+function uploadBaseFolder_() {
+  var props = PropertiesService.getScriptProperties();
+  var fid = String(props.getProperty('UPLOAD_FOLDER_ID') || '').trim();
+  if (fid) {
+    try { return DriveApp.getFolderById(fid); } catch (err) { Logger.log('UPLOAD_FOLDER_ID tidak valid: ' + err); }
+  }
+  var iter = DriveApp.getFoldersByName('Pengajuan Kontributor BBPOM');
+  var folder = iter.hasNext() ? iter.next() : DriveApp.createFolder('Pengajuan Kontributor BBPOM');
+  props.setProperty('UPLOAD_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function driveFolderIdDari_(url) {
+  var m = String(url || '').match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+  return m ? m[1] : '';
+}
+
+function amanNama_(s, max) {
+  var out = String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return max ? out.slice(0, max) : out;
+}
+
+function subfolder_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+
+/**
+ * Terima 1 file base64 dari form kontributor, simpan ke Drive owner:
+ *   <UPLOAD_FOLDER_ID>/<tanggal>_<judul>_<id8>/<01_KONTEN|02_NARASI_LAPORAN>/<nama_file>
+ * lalu tautkan URL folder induk pengajuan ke kolom drive_folder_url.
+ */
+function uploadFile_(id, payload, email, role) {
+  var sheet = getSheet_();
+  var rowIdx = findRowIndexById_(id);
+  if (rowIdx === -1) throw new Error('Record ' + id + ' tidak ditemukan');
+
+  var h = headerIndex_(sheet), colIdx = h.colIdx;
+  var current = sheet.getRange(rowIdx, 1, 1, h.width).getValues()[0];
+  var statusLama = normVal_(current[colIdx['status']]);
+  var pengaju = colIdx['dibuat_oleh'] !== undefined ? normVal_(current[colIdx['dibuat_oleh']]).toLowerCase() : '';
+  var judul = normVal_(current[colIdx['judul']]) || 'Pengajuan tanpa judul';
+  var tanggal = normVal_(current[colIdx['tanggal']]);
+  var driveUrlLama = colIdx['drive_folder_url'] !== undefined ? normVal_(current[colIdx['drive_folder_url']]) : '';
+
+  if (role === 'kontributor') {
+    if (pengaju !== String(email).toLowerCase()) throw aksesDitolak_('konten ini bukan pengajuanmu.');
+    if (statusLama !== ST_DIAJUKAN && statusLama !== ST_REVISI) {
+      throw aksesDitolak_('konten sudah diproses owner (status "' + statusLama + '"), tidak bisa unggah file lagi.');
+    }
+  }
+
+  var nama = amanNama_(payload.name || 'file', 140) || 'file';
+  var mime = String(payload.mimeType || 'application/octet-stream');
+  var b64 = String(payload.data || '');
+  if (!b64) throw new Error('Data file kosong: ' + nama);
+  var kat = UPLOAD_SUBFOLDERS_[payload.kategori] ? payload.kategori : 'konten';
+  var subNama = UPLOAD_SUBFOLDERS_[kat];
+
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes.length > UPLOAD_MAX_BYTES_) {
+    throw new Error('Ukuran file "' + nama + '" melebihi batas 25 MB. Gunakan link Google Drive untuk file besar.');
+  }
+
+  var base = uploadBaseFolder_();
+  var folder = null;
+  var existingId = driveFolderIdDari_(driveUrlLama);
+  if (existingId) {
+    try { folder = DriveApp.getFolderById(existingId); } catch (err) { folder = null; }
+  }
+  if (!folder) {
+    var tglLabel = tanggal || Utilities.formatDate(new Date(), TZ_WIT, 'yyyy-MM-dd');
+    var namaFolder = amanNama_(tglLabel + '_' + judul, 60) + '_' + String(id).slice(0, 8);
+    folder = subfolder_(base, namaFolder);
+  }
+  var target = subfolder_(folder, subNama);
+  var file = target.createFile(Utilities.newBlob(bytes, mime, nama));
+  var folderUrl = folder.getUrl();
+
+  if (driveUrlLama !== folderUrl && colIdx['drive_folder_url'] !== undefined) {
+    current[colIdx['drive_folder_url']] = folderUrl;
+    if (colIdx['diubah_oleh'] !== undefined) current[colIdx['diubah_oleh']] = email || '';
+    if (colIdx['diubah_pada'] !== undefined) current[colIdx['diubah_pada']] = nowStr_();
+    sheet.getRange(rowIdx, 1, 1, h.width).setValues([current]);
+  }
+
+  writeLog_(email, 'unggah file', id, judul, subNama + '/' + nama + ' (' + Math.round(bytes.length / 1024) + ' KB)', {
+    silent: true
+  });
+  return { id: id, drive_folder_url: folderUrl, file: { id: file.getId(), name: file.getName(), url: file.getUrl(), kategori: kat, size: bytes.length } };
+}
+
 function createRecord_(fields, email, role) {
   var kontrib = role === 'kontributor';
   if (kontrib) {
     fields = saringKontributor_(fields);
     fields.status = ST_DIAJUKAN;          // pengajuan kontributor selalu menunggu review owner
-    if (!normVal_(fields.judul) || !normVal_(fields.tanggal)) throw new Error('Judul dan tanggal wajib diisi.');
+    // judul, tanggal, format, dan platform opsional untuk kontributor
+    if (!normVal_(fields.judul)) fields.judul = 'Pengajuan tanpa judul';
   }
   var sheet = getSheet_();
   var id = Utilities.getUuid();

@@ -318,10 +318,28 @@
     .review-box textarea { display: block; width: 100%; min-height: 64px; resize: vertical; margin-top: 4px; }
     .review-note { display: none; grid-column: span 2; border: 1px solid #fed7aa; background: #fff7ed; color: #9a3412; border-radius: 12px; padding: 12px 14px; font-size: .8rem; line-height: 1.5; white-space: pre-wrap; }
     .review-note.show { display: block; }
-    .kontrib-hint { display: none; grid-column: span 2; font-size: .76rem; color: var(--muted); line-height: 1.5; }
+    .kontrib-hint { display: none; grid-column: span 2; font-size: .77rem; color: #1e3a8a; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 11px 14px; line-height: 1.5; }
+    .kontrib-hint ul { margin: 4px 0 0 18px; padding: 0; }
+    .kontrib-hint li { margin-bottom: 3px; }
+    .kontrib-hint li:last-child { margin-bottom: 0; }
+    .upload-box { border: 1.5px dashed #cbd5e1; background: #f8fafc; border-radius: 10px; padding: 10px 12px; transition: border-color .15s, background .15s; }
+    .upload-box:hover { border-color: var(--accent); background: #f1f5ff; }
+    .upload-box input[type=file] { width: 100%; font-size: .8rem; padding: 2px 0; border: none; background: transparent; }
+    .upload-sub { font-size: .72rem; color: var(--muted); margin-top: 3px; }
+    .upload-list { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+    .upload-item { display: flex; align-items: center; gap: 8px; font-size: .76rem; background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; }
+    .upload-item.over { border-color: #fca5a5; background: #fef2f2; color: #991b1b; }
+    .upload-item .uname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .upload-item .usize { color: var(--muted); font-size: .71rem; flex-shrink: 0; }
+    .upload-item.over .usize { color: #b91c1c; font-weight: 600; }
+    .upload-item button { border: none; background: none; color: #9ca3af; cursor: pointer; font-size: .85rem; padding: 0 3px; line-height: 1; }
+    .upload-item button:hover { color: #dc2626; }
+    .upload-progress { display: none; grid-column: span 2; font-size: .78rem; color: #1e40af; background: #dbeafe; border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+    .upload-progress.show { display: block; }
     body.role-kontributor .kontrib-hint { display: block; }
     body.role-kontributor .only-penuh { display: none !important; }
     body:not(.role-kontributor) .only-kontrib { display: none !important; }
+    .modal.readonly .upload-box { display: none; }
     body.role-viewer .no-viewer { display: none !important; }
     .modal.readonly input, .modal.readonly select, .modal.readonly textarea { background: #f9fafb; pointer-events: none; }
     /* ── LAPORAN KINERJA ── */
@@ -952,7 +970,7 @@
         </div>
       </div>
       <div class="form-group">
-        <label>Tanggal Tayang</label>
+        <label id="dateLabel">Tanggal Tayang</label>
         <input type="date" id="inputDate">
       </div>
       <div class="form-group only-penuh">
@@ -969,12 +987,13 @@
         </select>
       </div>
       <div class="form-group span2">
-        <label>Judul Konten</label>
+        <label id="titleLabel">Judul Konten</label>
         <input type="text" id="inputTitle" placeholder="Judul konten…">
       </div>
       <div class="form-group">
-        <label>Format</label>
+        <label id="formatLabel">Format</label>
         <select id="inputFormat">
+          <option value="">Belum ditentukan</option>
           <option>Carousel</option>
           <option>Reels/TikTok</option>
           <option>Single Post</option>
@@ -983,9 +1002,26 @@
         </select>
       </div>
       <div class="form-group">
-        <label>Platform (pisahkan koma)</label>
+        <label id="platformLabel">Platform (pisahkan koma)</label>
         <input type="text" id="inputPlatform" placeholder="Instagram, TikTok…" oninput="renderPubBox()">
       </div>
+      <div class="form-group span2 only-kontrib" id="uploadKontenWrap">
+        <label>1. Upload Konten — Foto / Video / Siap Review (Wajib*)</label>
+        <div class="upload-box">
+          <input type="file" id="inputFileKonten" multiple accept="image/*,video/*,.pdf,.zip" onchange="onPickFiles('konten', this)">
+          <div class="upload-sub">Foto dokumentasi, video mentah, atau desain/video siap review (bisa pilih lebih dari 1 file, maks 25 MB/file).</div>
+          <div class="upload-list" id="listFileKonten"></div>
+        </div>
+      </div>
+      <div class="form-group span2 only-kontrib" id="uploadNarasiWrap">
+        <label>2. Upload Caption / Narasi / Laporan (Wajib*)</label>
+        <div class="upload-box">
+          <input type="file" id="inputFileNarasi" multiple accept=".pdf,.doc,.docx,.txt,.rtf,.odt,.ppt,.pptx,.xls,.xlsx,.csv" onchange="onPickFiles('narasi', this)">
+          <div class="upload-sub">Caption, naskah/narasi, atau laporan kegiatan (PDF/DOCX/TXT/PPT/XLS, maks 25 MB/file).</div>
+          <div class="upload-list" id="listFileNarasi"></div>
+        </div>
+      </div>
+      <div class="upload-progress" id="uploadProgress"></div>
       <hr class="form-divider only-penuh">
       <div class="pub-box only-penuh">
         <div class="pub-head">
@@ -1459,7 +1495,9 @@ function matchesFilters(d) {
 // Filter bulan memakai nilai "YYYY-MM", jadi November 2026 dan November 2027 terpisah.
 function inSelectedMonth(d) {
   const ym = document.getElementById('filterMonth').value;
-  return ym === 'all' || (d.tanggal || '').slice(0, 7) === ym;
+  if (ym === 'all') return true;
+  if (!d.tanggal && (d.status === ST_DIAJUKAN || d.status === ST_REVISI)) return true;
+  return (d.tanggal || '').slice(0, 7) === ym;
 }
 
 function renderSummary() {
@@ -1633,13 +1671,66 @@ function showToast(msg, type = 'success') {
   setTimeout(() => t.className = 'toast', 3500);
 }
 
+// ── UPLOAD LANGSUNG KONTRIBUTOR (2 kolom wajib + link Drive opsional untuk >25 MB) ──
+const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+let pendingFiles = { konten: [], narasi: [] };
+
+function fmtBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB';
+  return (b / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+}
+function resetUploadUI() {
+  pendingFiles = { konten: [], narasi: [] };
+  ['inputFileKonten', 'inputFileNarasi'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  renderFileList('konten');
+  renderFileList('narasi');
+  const pr = document.getElementById('uploadProgress');
+  if (pr) { pr.classList.remove('show'); pr.textContent = ''; }
+}
+function onPickFiles(kat, input) {
+  const arr = Array.from(input.files || []);
+  arr.forEach(f => pendingFiles[kat].push(f));
+  input.value = '';
+  renderFileList(kat);
+}
+function removePickedFile(kat, idx) {
+  pendingFiles[kat].splice(idx, 1);
+  renderFileList(kat);
+}
+function renderFileList(kat) {
+  const el = document.getElementById(kat === 'konten' ? 'listFileKonten' : 'listFileNarasi');
+  if (!el) return;
+  const arr = pendingFiles[kat] || [];
+  if (!arr.length) { el.innerHTML = ''; return; }
+  el.innerHTML = arr.map((f, i) => {
+    const over = f.size > UPLOAD_MAX_BYTES;
+    return `<div class="upload-item ${over ? 'over' : ''}">` +
+      `<span class="uname" title="${esc(f.name)}">${esc(f.name)}</span>` +
+      `<span class="usize">${fmtBytes(f.size)}${over ? ' · >25 MB! Pakai link Drive' : ''}</span>` +
+      `<button type="button" onclick="removePickedFile('${kat}', ${i})" title="Hapus file">✕</button></div>`;
+  }).join('');
+}
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result || '');
+      resolve(s.includes(',') ? s.split(',')[1] : s);
+    };
+    r.onerror = () => reject(new Error('Gagal membaca file ' + file.name));
+    r.readAsDataURL(file);
+  });
+}
+
 // ── MODAL ADD/EDIT ────────────────────────────────────────
 function openAddModal(date = '') {
   editingRecId = null;
+  resetUploadUI();
   document.getElementById('modalTitle').textContent  = 'Tambah Konten Baru';
   document.getElementById('inputDate').value         = date;
   document.getElementById('inputTitle').value        = '';
-  document.getElementById('inputFormat').value       = 'Carousel';
+  document.getElementById('inputFormat').value       = isKontrib() ? '' : 'Carousel';
   document.getElementById('inputPlatform').value     = '';
   document.getElementById('inputStatus').value       = 'Draft';
   document.getElementById('inputNotes').value        = '';
@@ -1676,12 +1767,20 @@ function setupModalRole(d) {
     document.getElementById('btnDelete').style.display = 'none';
     document.getElementById('modalTitle').textContent = 'Detail Konten';
   }
-  document.getElementById('driveLabel').textContent = k
-    ? 'Link naskah / foto / video di Google Drive (wajib)' : 'Link Google Drive Folder (opsional)';
-  document.getElementById('notesLabel').textContent = k ? 'Catatan untuk reviewer (opsional)' : 'Catatan (opsional)';
+  document.getElementById('dateLabel').textContent     = k ? 'Tanggal Tayang (opsional)' : 'Tanggal Tayang';
+  document.getElementById('titleLabel').textContent    = k ? 'Judul Konten (opsional)' : 'Judul Konten';
+  document.getElementById('formatLabel').textContent   = k ? 'Format (opsional)' : 'Format';
+  document.getElementById('platformLabel').textContent = k ? 'Platform (opsional, pisahkan koma)' : 'Platform (pisahkan koma)';
+  document.getElementById('driveLabel').textContent    = k
+    ? 'Atau Link Google Drive (opsional — cadangan untuk file >25 MB)' : 'Link Google Drive Folder (opsional)';
+  document.getElementById('notesLabel').textContent    = k ? 'Catatan untuk reviewer (opsional)' : 'Catatan (opsional)';
   document.getElementById('kontribHint').innerHTML = !k ? '' : !editable
     ? `Status: <b>${esc(statusLabel(d.status))}</b>. Pengajuan ini sudah diproses owner, jadi tidak bisa diubah lagi.`
-    : 'Unggah naskah/foto/video ke Google Drive kamu, atur berbagi ke <b>siapa saja yang memiliki link</b> (atau ke owner), lalu tempel link-nya di bawah. Setelah dikirim, status jadi <b>Menunggu Review</b>.';
+    : '<b>Panduan pengajuan kontributor:</b><ul>' +
+      '<li>Unggah file langsung di <b>2 kolom wajib</b> di bawah (<b>Konten</b> + <b>Caption/Narasi/Laporan</b>), maks <b>25 MB/file</b> — tidak perlu atur link Drive.</li>' +
+      '<li>Jika file lebih besar dari 25 MB (mis. video mentah), gunakan <b>Link Google Drive</b> sebagai cadangan (atur berbagi: <i>siapa saja yang memiliki link</i>).</li>' +
+      '<li><b>Tanggal tayang, judul, format, dan platform opsional</b> — bisa dilengkapi admin/owner saat mengolah dan mereview konten.</li>' +
+      '</ul>';
 
   // catatan revisi dari owner
   const note = document.getElementById('reviewNote');
@@ -1728,10 +1827,11 @@ function openEditModal(recId) {
   const d = allData.find(r => r.recId === recId);
   if (!d) return;
   editingRecId = recId;
+  resetUploadUI();
   document.getElementById('modalTitle').textContent  = 'Edit Konten';
   document.getElementById('inputDate').value         = d.tanggal;
   document.getElementById('inputTitle').value        = d.judul;
-  document.getElementById('inputFormat').value       = d.format || 'Carousel';
+  document.getElementById('inputFormat').value       = d.format || (isKontrib() ? '' : 'Carousel');
   document.getElementById('inputPlatform').value     = d.platform;
   document.getElementById('inputStatus').value       = d.status;
   document.getElementById('inputNotes').value        = d.catatan;
@@ -1822,7 +1922,7 @@ async function saveContent() {
   const judul    = document.getElementById('inputTitle').value.trim();
   const tanggal  = document.getElementById('inputDate').value;
   const platform = document.getElementById('inputPlatform').value.trim();
-  if (!judul || !tanggal || !platform) {
+  if (!isKontrib() && (!judul || !tanggal || !platform)) {
     showToast('Judul, Tanggal, dan Platform wajib diisi.', 'error'); return;
   }
   const fields = {
@@ -1834,23 +1934,67 @@ async function saveContent() {
     drive_folder_url: document.getElementById('inputDriveFolder').value.trim()
   };
   if (isKontrib()) {
-    // kontributor: status & link publikasi diatur server/owner; link materi wajib
-    if (!isHttp(fields.drive_folder_url)) {
-      showToast('Tempel link Google Drive naskah/foto/video (diawali https://).', 'error'); return;
+    // kontributor: tanggal, judul, format, platform opsional; wajib 2 kolom upload (atau link Drive cadangan)
+    const filesKonten = pendingFiles.konten || [];
+    const filesNarasi = pendingFiles.narasi || [];
+    const allFiles = [
+      ...filesKonten.map(f => ({ file: f, kat: 'konten' })),
+      ...filesNarasi.map(f => ({ file: f, kat: 'narasi' }))
+    ];
+    const over = allFiles.find(x => x.file.size > UPLOAD_MAX_BYTES);
+    if (over) {
+      showToast(`File "${over.file.name}" melebihi 25 MB. Hapus file itu lalu pakai kolom Link Google Drive.`, 'error'); return;
+    }
+    if (fields.drive_folder_url && !isHttp(fields.drive_folder_url)) {
+      showToast('Link Google Drive harus diawali https://', 'error'); return;
+    }
+    const isEditK = !!editingRecId;
+    const d = isEditK ? allData.find(r => r.recId === editingRecId) : null;
+    const hasLink = isHttp(fields.drive_folder_url) || (d && isHttp(d.drive_folder));
+    if (!hasLink && (!filesKonten.length || !filesNarasi.length)) {
+      showToast('Wajib unggah file di kolom 1 (Konten) dan kolom 2 (Caption/Narasi/Laporan), atau isi Link Google Drive untuk file >25 MB.', 'error'); return;
+    }
+    if (!fields.judul) {
+      const ref = filesKonten[0] || filesNarasi[0];
+      fields.judul = ref ? ref.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 90) : 'Pengajuan tanpa judul';
     }
     delete fields.status;
-    const btnK = document.getElementById('btnSave'), isEditK = !!editingRecId;
-    const d = isEditK ? allData.find(r => r.recId === editingRecId) : null;
+    const btnK = document.getElementById('btnSave');
+    const prog = document.getElementById('uploadProgress');
     btnK.disabled = true; btnK.textContent = 'Mengirim…';
     try {
-      if (isEditK) await atFetch(`&id=${editingRecId}`, 'PATCH', { fields });
-      else await atFetch('', 'POST', { fields });
+      let recId = editingRecId;
+      if (isEditK) {
+        await atFetch(`&id=${recId}`, 'PATCH', { fields });
+      } else {
+        const res = await atFetch('', 'POST', { fields });
+        recId = res.id;
+        editingRecId = recId;
+      }
+      if (allFiles.length) {
+        prog.classList.add('show');
+        for (let i = 0; i < allFiles.length; i++) {
+          const item = allFiles[i];
+          const lblKat = item.kat === 'konten' ? 'Konten' : 'Narasi/Laporan';
+          prog.textContent = `⏳ Mengunggah ${i + 1}/${allFiles.length} (${lblKat}): ${item.file.name}…`;
+          const data = await fileToBase64(item.file);
+          await atFetch(`&id=${recId}`, 'UPLOAD', {
+            name: item.file.name,
+            mimeType: item.file.type || 'application/octet-stream',
+            kategori: item.kat,
+            data
+          });
+        }
+        prog.textContent = `✅ ${allFiles.length} file berhasil diunggah.`;
+      }
+      resetUploadUI();
       await loadData();
       closeModal();
       showToast(!isEditK ? 'Pengajuan terkirim. Owner akan mereview.'
         : d && d.status === ST_REVISI ? 'Revisi diajukan ulang. Owner akan mereview.' : 'Pengajuan diperbarui.');
     } catch (e) {
       showToast('Gagal mengirim: ' + e.message, 'error');
+      prog.classList.remove('show');
       btnK.disabled = false; setupModalRole(d);
     }
     return;
