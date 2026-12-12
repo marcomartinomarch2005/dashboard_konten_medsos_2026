@@ -141,7 +141,7 @@ API berikutnya (sesi yang sedang berjalan akan mentok begitu mereka refresh/relo
 
 ## 7. Statistik postingan dari Repliz (tab "📊 Statistik" di dashboard)
 
-Ditambahkan 1 Desember 2026. Apps Script menarik statistik dari **Repliz Public API** tiap pagi,
+Ditambahkan 1 Desember 2026. Apps Script menarik statistik dari **Repliz Public API** tiap pagi dan sore (06.00 & 18.00 WIT),
 menyimpannya ke tiga tab baru di Sheet yang sama, lalu dashboard membacanya lewat `?action=stats`.
 
 | Tab (dibuat otomatis) | Isi |
@@ -168,7 +168,9 @@ menyimpannya ke tiga tab baru di Sheet yang sama, lalu dashboard membacanya lewa
 5. **Tempel `Code.gs` terbaru** ke editor Apps Script → Save.
 6. Pilih fungsi **`syncRepliz`** → ▶ Run (izinkan akses UrlFetch & Sheets bila diminta). Cek tab
    `statistik` terisi dan lihat log di *Executions*.
-7. Pilih fungsi **`pasangTriggerStatistik`** → ▶ Run **sekali** → trigger harian 06.00 WIT terpasang.
+7. Pilih fungsi **`pasangTriggerStatistik`** → ▶ Run **sekali** → trigger harian **06.00 dan 18.00 WIT**
+   terpasang (sync sore ditambahkan 12 Des 2026, ±2 jam setelah jadwal posting 16.00). Aman dijalankan
+   ulang (tidak dobel); konfirmasi dikirim ke Telegram. Ubah jam lewat `SYNC_JAM_` di `Code.gs`.
 8. **Deploy ulang Web App** (Deploy → Manage deployments → ✏️ → Version: *New version* → Deploy).
    URL tetap sama, jadi `index.html` tidak perlu diubah.
 

@@ -1435,7 +1435,7 @@ function renderPubBox() {
   }).join('') || '<div class="pub-hint" style="margin-top:0">Isi kolom Platform dulu (Instagram, Facebook, TikTok, YouTube).</div>';
   hint.className = 'pub-hint' + (linkColReady ? '' : ' warn');
   hint.innerHTML = linkColReady
-    ? 'Link otomatis diambil dari Repliz setelah sinkron statistik (tiap pagi). Isi manual untuk postingan yang tidak lewat Repliz atau salah tertaut; link manual selalu dipakai. Kosongkan untuk kembali ke link otomatis.'
+    ? 'Link otomatis diambil dari Repliz setelah sinkron statistik (tiap hari pukul 06.00 dan 18.00 WIT). Isi manual untuk postingan yang tidak lewat Repliz atau salah tertaut; link manual selalu dipakai. Kosongkan untuk kembali ke link otomatis.'
     : 'Isian manual belum aktif: Apps Script perlu di-deploy ulang supaya kolom <code>link_publikasi</code> dikenali (lihat SETUP.md §8).';
 }
 function clearPubLink(k) { delete pubDraft[k]; renderPubBox(); }

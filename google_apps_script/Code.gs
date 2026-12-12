@@ -686,7 +686,12 @@ function syncRepliz() {
   writeTab_(STAT_HARIAN_TAB, HARIAN_COLS, Object.keys(peta).sort().map(function (k) { return peta[k]; }));
 
   var unik = catatan.filter(function (c, i) { return catatan.indexOf(c) === i; });
-  PropertiesService.getScriptProperties().setProperties({ STATS_LAST_SYNC: stamp, STATS_LAST_NOTE: unik.join(' | ').slice(0, 900) });
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('STATS_LAST_SYNC', stamp);
+  // Tanpa catatan → hapus property (bukan string kosong): property kosong ikut tersimpan sebagai
+  // teks "Value" kalau Script Properties disimpan lewat UI, lalu tampil sebagai peringatan palsu.
+  if (unik.length) props.setProperty('STATS_LAST_NOTE', unik.join(' | ').slice(0, 900));
+  else props.deleteProperty('STATS_LAST_NOTE');
   Logger.log('syncRepliz: ' + akun.length + ' akun, ' + posts.length + ' postingan. ' + unik.join(' | '));
   return { akun: akun.length, postingan: posts.length, catatan: unik };
 }
@@ -718,10 +723,25 @@ function readStats_() {
   return { posts: posts, accounts: accounts, daily: daily, sync: { time: cfg_('STATS_LAST_SYNC') || '', note: cfg_('STATS_LAST_NOTE') || '' } };
 }
 
-/** Jalankan SEKALI dari editor Apps Script: pasang trigger harian 06.00 WIT untuk syncRepliz. */
+/**
+ * Jalankan SEKALI dari editor Apps Script: pasang trigger harian syncRepliz (WIT)
+ *   - pagi 06.00–07.00
+ *   - sore 18.00–19.00 (±2 jam setelah jadwal posting 16.00, supaya statistik hari itu sudah masuk)
+ * Aman dijalankan ulang: trigger syncRepliz lama dihapus dulu. syncRepliz aman jalan 2x sehari
+ * (snapshot akun per hari ditimpa, metrik harian digabung per tanggal+platform).
+ */
+var SYNC_JAM_ = [6, 18];
 function pasangTriggerStatistik() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncRepliz') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('syncRepliz').timeBased().everyDays(1).atHour(6).inTimezone(TZ_WIT).create();
+  SYNC_JAM_.forEach(function (jam) {
+    ScriptApp.newTrigger('syncRepliz').timeBased().everyDays(1).atHour(jam).inTimezone(TZ_WIT).create();
+  });
+  var aktif = ScriptApp.getProjectTriggers().map(function (t) { return '• ' + t.getHandlerFunction(); });
+  var teks = '📊 Trigger syncRepliz terpasang: tiap hari '
+    + SYNC_JAM_.map(function (j) { return (j < 10 ? '0' : '') + j + '.00'; }).join(' dan ') + ' WIT'
+    + '\n\nSemua trigger aktif di proyek:\n' + aktif.join('\n');
+  Logger.log(teks);
+  sendTelegram_(teks);
 }
 
 /**
