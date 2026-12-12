@@ -277,6 +277,68 @@ Aktivasi: tempel `Code.gs` terbaru → Save → deploy ulang (*New version*). Ka
 
 ---
 
+## 10. Kontributor — hanya mengajukan, owner yang mereview
+
+Untuk orang yang boleh menyumbang naskah, foto, atau video tanpa bisa mengubah kalender tim.
+
+### 10.1 Peran
+
+| Daftar di Script Properties | Bisa apa |
+|---|---|
+| `ALLOWED_EMAILS` | akses penuh: semua konten, edit, hapus, statistik, **review pengajuan** |
+| `KONTRIBUTOR_EMAILS` (baru) | hanya melihat **pengajuannya sendiri** (termasuk statistiknya setelah tayang, §10.5), mengajukan konten baru, memperbaiki pengajuan selama statusnya *Menunggu Review* / *Perlu Revisi*. Tidak bisa menghapus, mengubah status, melihat konten tim, atau melihat statistik akun |
+
+Kontributor cukup dicantumkan di `KONTRIBUTOR_EMAILS` (pisah koma), tidak perlu juga di
+`ALLOWED_EMAILS`. Kalau satu email ada di dua daftar, akses penuh yang berlaku. Semua
+batasan dijaga di Apps Script (bukan cuma disembunyikan di browser).
+
+### 10.2 Alur
+
+1. Kontributor unggah file ke Google Drive-nya sendiri, bagikan (*siapa saja yang punya link* atau ke owner), lalu di dashboard klik **＋ Ajukan Konten** dan isi judul, tanggal usulan, format, platform, link Drive (wajib), catatan. Status otomatis **Diajukan** (label *Menunggu Review*).
+2. Owner dapat notifikasi Telegram "📥 Pengajuan baru", dan banner hijau di dashboard. Buka kontennya (tombol **Review**):
+   - **✅ Setujui →** pilih status lanjut: *Naskah Selesai*, *Desain Selesai*, atau *Siap Tayang*. Setelah itu proses biasa (jadwal Repliz, dst.).
+   - **🔁 Minta revisi** + catatan wajib → status **Perlu revisi** (kolom `catatan_review`).
+3. Kontributor melihat banner oranye "butuh tindakan", membuka konten (tombol **Perbaiki**), membaca catatan reviewer, memperbaiki, lalu **Ajukan ulang** → kembali *Diajukan*, owner dikabari "🔁 Revisi diajukan ulang".
+4. Setiap status konten kontributor diubah orang lain (disetujui, perlu revisi, terjadwal, sudah tayang, dihapus), kontributor dapat pesan Telegram pribadi dari bot.
+
+Status baru di Sheet: `Diajukan`, `Perlu revisi`. Kolom baru: `catatan_review` (dibuat
+otomatis di ujung kanan saat pertama dipakai). Tab baru: `telegram_users`
+(`email | chat_id | nama | ditautkan_pada`).
+
+### 10.3 Menautkan Telegram kontributor (sekali saja)
+
+1. Kontributor klik **🔔 Hubungkan Telegram** di header dashboard → muncul kode 6 huruf dan tombol *Buka @bbpomjpr_dash_bot*.
+2. Di Telegram tekan **Start** (atau kirim kodenya ke bot).
+3. Kembali ke dashboard, klik **Cek tautan** → bot membalas "✅ Telegram tertaut".
+
+Kode berlaku 30 menit. Penautan diproses saat tombol *Cek tautan* ditekan (membaca
+`getUpdates` bot), jadi **tidak perlu trigger tambahan**. Catatan: jangan pasang webhook
+pada bot ini, karena `getUpdates` tidak jalan kalau bot memakai webhook.
+
+### 10.4 Aktivasi
+
+1. Tempel `Code.gs` terbaru → Save → **Deploy → Manage deployments → Edit → New version → Deploy**.
+2. Script Properties: tambah `KONTRIBUTOR_EMAILS` = email kontributor (mis. `viva@gmail.com`).
+3. Opsional: `TELEGRAM_BOT_USERNAME` (default `bbpomjpr_dash_bot`), `DASHBOARD_URL` (link di pesan bot; default URL GitHub Pages).
+4. Pastikan dashboard (`index.html`) versi terbaru sudah ter-push ke GitHub Pages.
+5. Kontributor login dengan tombol Google Sign-In yang sama (tidak perlu didaftarkan di Google Cloud, lihat §6).
+
+### 10.5 Statistik untuk kontributor
+
+Tab **📊 Statistik** juga terbuka untuk kontributor, tetapi server hanya mengirim postingan
+yang tercocokkan dengan konten yang **dia ajukan**. Bagian *Akun* (pengikut, reach 30 hari)
+dan *Tren harian* (angka seluruh akun BBPOM) tidak dikirim ke kontributor.
+
+Pencocokan postingan ↔ konten memakai kode. Pengajuan kontributor yang belum punya kode
+K-JPR otomatis memakai kode cadangan `U-` + 8 karakter awal id barisnya (mis. `U-3bf30c1c`),
+dicocokkan saat `syncRepliz` (06.00 / 18.00 WIT) dengan aturan biasa: platform sama, tayang
+di tanggal rencana atau H+1, judul berbagi kata dengan caption. Kalau owner menulis kode
+K-JPR di catatan konten itu, kode K-JPR yang dipakai. Pencocokan keliru dikoreksi seperti
+biasa lewat kolom `kode_manual` di tab `statistik` (isi dengan kode K-JPR atau `U-...`).
+Baris tim tanpa kode K-JPR tidak berubah perilakunya.
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:

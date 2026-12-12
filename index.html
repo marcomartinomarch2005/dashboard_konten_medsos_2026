@@ -21,6 +21,8 @@
       --c-terjadwal: #6366f1;
       --c-posted:  #10b981;
       --c-overdue: #ef4444;
+      --c-diajukan: #14b8a6;
+      --c-revisi:  #f97316;
     }
 
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -288,6 +290,40 @@
     .badge-posted::before { background: #10b981; }
     .badge-overdue { background: #fee2e2; color: #991b1b; }
     .badge-overdue::before { background: #ef4444; animation: pulse 1s infinite; }
+    .badge-diajukan { background: #ccfbf1; color: #115e59; }
+    .badge-diajukan::before { background: var(--c-diajukan); }
+    .badge-revisi  { background: #ffedd5; color: #9a3412; }
+    .badge-revisi::before { background: var(--c-revisi); animation: pulse 1s infinite; }
+    .cal-chip.st-diajukan { background: #ccfbf1; color: #115e59; border-color: var(--c-diajukan); }
+    .cal-chip.st-revisi   { background: #ffedd5; color: #9a3412; border-color: var(--c-revisi); }
+
+    /* ── PERAN KONTRIBUTOR & REVIEW (SETUP.md §10) ── */
+    .role-banner { display: none; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; font-size: .82rem; line-height: 1.45; }
+    .role-banner.show { display: flex; }
+    .role-banner.review { background: #ccfbf1; color: #115e59; border: 1px solid #99f6e4; }
+    .role-banner.action { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+    .role-banner.info   { background: var(--accent-lt); color: #1e3a8a; border: 1px solid #c7d2fe; }
+    .role-banner .grow  { flex: 1; min-width: 220px; }
+    .btn-tg { display: none; font-size: .75rem; padding: 6px 12px; border-radius: 8px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0369a1; font-weight: 600; cursor: pointer; }
+    .btn-tg.show { display: inline-flex; }
+    .btn-tg.linked { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .review-box { display: none; grid-column: span 2; border: 1px solid #99f6e4; background: #f0fdfa; border-radius: 12px; padding: 14px 16px; }
+    .review-box.show { display: block; }
+    .review-box h4 { font-size: .8rem; color: #115e59; margin-bottom: 8px; }
+    .review-box .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+    .review-box select, .review-box textarea {
+      padding: 8px 12px; border: 1px solid #99f6e4; border-radius: 8px; font-size: .85rem;
+      background: #fff; color: var(--text); outline: none; font-family: inherit;
+    }
+    .review-box textarea { display: block; width: 100%; min-height: 64px; resize: vertical; margin-top: 4px; }
+    .review-note { display: none; grid-column: span 2; border: 1px solid #fed7aa; background: #fff7ed; color: #9a3412; border-radius: 12px; padding: 12px 14px; font-size: .8rem; line-height: 1.5; white-space: pre-wrap; }
+    .review-note.show { display: block; }
+    .kontrib-hint { display: none; grid-column: span 2; font-size: .76rem; color: var(--muted); line-height: 1.5; }
+    body.role-kontributor .kontrib-hint { display: block; }
+    body.role-kontributor .only-penuh { display: none !important; }
+    body:not(.role-kontributor) .only-kontrib { display: none !important; }
+    .modal.readonly input, .modal.readonly select, .modal.readonly textarea { background: #f9fafb; pointer-events: none; }
+    .tg-code { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: .2em; font-weight: 700; background: #f3f4f6; padding: 8px 14px; border-radius: 8px; display: inline-block; margin: 6px 0; }
 
     .notes-text { font-size: .75rem; color: var(--muted); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
@@ -650,12 +686,16 @@
       <div class="sync-dot loading" id="syncDot"></div>
       <span id="syncLabel">Menghubungkan…</span>
     </div>
+    <button class="btn-tg" id="btnTg" onclick="openTgModal()" title="Terima notifikasi status konten lewat Telegram">🔔 Hubungkan Telegram</button>
     <span id="userEmailLabel" style="font-size:.75rem; color:var(--muted);"></span>
     <button class="btn-logout" onclick="signOut()">Keluar</button>
   </div>
 </header>
 
 <div class="container">
+
+  <!-- BANNER PERAN: pengajuan menunggu review (owner) / butuh tindakan (kontributor) -->
+  <div class="role-banner" id="roleBanner"></div>
 
   <!-- SUMMARY CARDS -->
   <div class="summary" id="summary">
@@ -706,6 +746,8 @@
       </select>
       <select id="filterStatus">
         <option value="all">Semua Status</option>
+        <option value="Diajukan">Menunggu Review</option>
+        <option value="Perlu revisi">Perlu Revisi</option>
         <option value="Draft">Belum Dikerjakan</option>
         <option value="Naskah selesai">Naskah Selesai</option>
         <option value="Desain selesai">Desain Selesai</option>
@@ -736,7 +778,7 @@
         <button type="button" id="viewStatsBtn" onclick="setView('stats')">📊 Statistik</button>
       </div>
       <button class="btn btn-ghost" onclick="loadData()">↻ Perbarui</button>
-      <button class="btn btn-primary" onclick="openAddModal()">＋ Tambah Konten</button>
+      <button class="btn btn-primary" id="btnAdd" onclick="openAddModal()">＋ Tambah Konten</button>
     </div>
   </div>
 
@@ -751,6 +793,8 @@
           <button class="btn btn-ghost btn-sm" onclick="goToday()">Hari ini</button>
         </div>
         <div class="cal-legend">
+          <span><i class="lg-dot" style="background:var(--c-diajukan)"></i>Menunggu review</span>
+          <span><i class="lg-dot" style="background:var(--c-revisi)"></i>Perlu revisi</span>
           <span><i class="lg-dot" style="background:var(--c-draft)"></i>Belum</span>
           <span><i class="lg-dot" style="background:var(--c-naskah)"></i>Naskah</span>
           <span><i class="lg-dot" style="background:var(--c-desain)"></i>Desain</span>
@@ -808,13 +852,37 @@
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="form-grid">
+      <!-- catatan revisi dari owner (dilihat kontributor & owner saat status Perlu revisi) -->
+      <div class="review-note" id="reviewNote"></div>
+      <div class="kontrib-hint" id="kontribHint"></div>
+      <!-- REVIEW OWNER: muncul untuk konten berstatus Diajukan -->
+      <div class="review-box only-penuh" id="reviewBox">
+        <h4>📥 Review pengajuan <span id="reviewFrom" style="font-weight:400"></span></h4>
+        <div class="row">
+          <button type="button" class="btn btn-primary btn-sm" onclick="reviewSetujui()">✅ Setujui → </button>
+          <select id="reviewNext">
+            <option value="Naskah selesai">Naskah Selesai</option>
+            <option value="Desain selesai">Desain Selesai</option>
+            <option value="Siap posting">Siap Tayang</option>
+          </select>
+        </div>
+        <div style="margin-top:12px">
+          <label style="font-size:.74rem;font-weight:600;color:#115e59">Catatan revisi untuk pengaju</label>
+          <textarea id="reviewText" placeholder="Apa yang perlu diperbaiki… (dikirim ke Telegram pengaju)"></textarea>
+        </div>
+        <div class="row">
+          <button type="button" class="btn btn-danger btn-sm" onclick="reviewRevisi()">🔁 Minta revisi</button>
+        </div>
+      </div>
       <div class="form-group">
         <label>Tanggal Tayang</label>
         <input type="date" id="inputDate">
       </div>
-      <div class="form-group">
+      <div class="form-group only-penuh">
         <label>Status</label>
         <select id="inputStatus" onchange="renderPubBox()">
+          <option value="Diajukan">Menunggu Review (diajukan)</option>
+          <option value="Perlu revisi">Perlu Revisi</option>
           <option value="Draft">Belum Dikerjakan</option>
           <option value="Naskah selesai">Naskah Selesai</option>
           <option value="Desain selesai">Desain Selesai</option>
@@ -841,8 +909,8 @@
         <label>Platform (pisahkan koma)</label>
         <input type="text" id="inputPlatform" placeholder="Instagram, TikTok…" oninput="renderPubBox()">
       </div>
-      <hr class="form-divider">
-      <div class="pub-box">
+      <hr class="form-divider only-penuh">
+      <div class="pub-box only-penuh">
         <div class="pub-head">
           <span class="lbl">🔗 Link Publikasi</span>
           <button type="button" class="btn btn-ghost btn-sm" onclick="copyAllLinks()">📋 Salin semua link</button>
@@ -851,11 +919,11 @@
         <div class="pub-hint" id="pubHint"></div>
       </div>
       <div class="form-group span2">
-        <label>Link Google Drive Folder (opsional)</label>
+        <label id="driveLabel">Link Google Drive Folder (opsional)</label>
         <input type="text" id="inputDriveFolder" placeholder="https://drive.google.com/drive/folders/...">
       </div>
       <div class="form-group span2">
-        <label>Catatan (opsional)</label>
+        <label id="notesLabel">Catatan (opsional)</label>
         <textarea id="inputNotes" placeholder="Momen, agenda, atau catatan lain…"></textarea>
       </div>
     </div>
@@ -894,6 +962,21 @@
     <div class="form-actions">
       <button class="btn btn-primary" onclick="confirmReschedule()">Konfirmasi</button>
       <button class="btn btn-ghost" onclick="closeReschedule()">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL HUBUNGKAN TELEGRAM -->
+<div class="modal-overlay" id="tgOverlay">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header">
+      <h2>🔔 Hubungkan Telegram</h2>
+      <button class="modal-close" onclick="closeTgModal()">✕</button>
+    </div>
+    <div id="tgBody" style="font-size:.84rem; line-height:1.6;"></div>
+    <div class="form-actions">
+      <button class="btn btn-primary" id="btnTgCheck" onclick="checkTg()">Cek tautan</button>
+      <button class="btn btn-ghost" onclick="closeTgModal()">Tutup</button>
     </div>
   </div>
 </div>
@@ -1033,6 +1116,56 @@ let allData = [];
 let editingRecId    = null;
 let rescheduleRecId = null;
 
+// ── PERAN (SETUP.md §10) ──────────────────────────────────
+// Dikirim server bersama data. Aturan sebenarnya dijaga Apps Script; di sini hanya tampilan.
+let ME = { email: '', role: 'penuh', telegram: false, bot: 'bbpomjpr_dash_bot' };
+const isKontrib = () => ME.role === 'kontributor';
+const ST_DIAJUKAN = 'Diajukan', ST_REVISI = 'Perlu revisi';
+const bisaDiubahKontrib = d => !d || d.status === ST_DIAJUKAN || d.status === ST_REVISI;
+
+function applyRole() {
+  const k = isKontrib();
+  document.body.classList.toggle('role-kontributor', k);
+  document.getElementById('btnAdd').textContent = k ? '＋ Ajukan Konten' : '＋ Tambah Konten';
+  const tg = document.getElementById('btnTg');
+  tg.classList.toggle('show', k);
+  tg.classList.toggle('linked', !!ME.telegram);
+  tg.textContent = ME.telegram ? '🔔 Telegram tertaut' : '🔔 Hubungkan Telegram';
+  renderBanner();
+}
+
+function renderBanner() {
+  const el = document.getElementById('roleBanner');
+  let cls = '', html = '';
+  if (isKontrib()) {
+    const rev = allData.filter(d => d.status === ST_REVISI).length;
+    const tgAjak = ME.telegram ? '' : ' <button class="btn btn-ghost btn-sm" onclick="openTgModal()">🔔 Hubungkan Telegram</button>';
+    if (rev) {
+      cls = 'action';
+      html = `<span class="grow">🔁 <b>${rev} konten butuh tindakan</b>: owner meminta revisi. Buka kontennya, baca catatan reviewer, perbaiki, lalu klik <b>Ajukan ulang</b>.</span>`
+           + `<button class="btn btn-primary btn-sm" onclick="filterStatusTo('${ST_REVISI}')">Lihat</button>${tgAjak}`;
+    } else {
+      cls = 'info';
+      html = `<span class="grow">👋 Kamu masuk sebagai <b>kontributor</b>. Ajukan naskah, foto, atau video lewat <b>＋ Ajukan Konten</b> (unggah file ke Google Drive dulu, lalu tempel link-nya). Owner akan mereview; status kontenmu dikirim lewat Telegram.</span>${tgAjak}`;
+    }
+  } else {
+    const n = allData.filter(d => d.status === ST_DIAJUKAN).length;
+    if (n) {
+      cls = 'review';
+      html = `<span class="grow">📥 <b>${n} pengajuan menunggu review.</b> Buka kontennya untuk menyetujui atau meminta revisi.</span>`
+           + `<button class="btn btn-primary btn-sm" onclick="filterStatusTo('${ST_DIAJUKAN}')">Lihat</button>`;
+    }
+  }
+  el.className = 'role-banner' + (html ? ' show ' + cls : '');
+  el.innerHTML = html;
+}
+
+function filterStatusTo(s) {
+  document.getElementById('filterStatus').value = s;
+  document.getElementById('filterMonth').value = 'all';
+  if (currentView !== 'table') setView('table'); else render();
+}
+
 function toRow(rec) {
   const f = rec.fields;
   return {
@@ -1051,7 +1184,8 @@ function toRow(rec) {
     dibuat_oleh:  f.dibuat_oleh  || '',
     dibuat_pada:  f.dibuat_pada  || '',
     diubah_oleh:  f.diubah_oleh  || '',
-    diubah_pada:  f.diubah_pada  || ''
+    diubah_pada:  f.diubah_pada  || '',
+    catatan_review: f.catatan_review || ''
   };
 }
 
@@ -1131,16 +1265,19 @@ function linkCount(r, auto) {
 async function loadData() {
   setSyncStatus('loading', 'Memuat…');
   try {
-    let records = [], offset = '';
+    let records = [], offset = '', lastMe = null;
     do {
       const q    = 'sort[0][field]=tanggal&sort[0][direction]=asc' + (offset ? `&offset=${offset}` : '');
       const json = await atFetch('?' + q);
       records    = records.concat(json.records);
+      if (json.me) lastMe = json.me;
       offset     = json.offset || '';
     } while (offset);
     allData = records.map(toRow);
     _stGroupsCache = null;
     linkColReady = !records.length || records.some(r => r.fields && 'link_publikasi' in r.fields);
+    if (lastMe) ME = Object.assign(ME, lastMe);
+    applyRole();
     buildMonthOptions();
     render();
     setSyncStatus('ok', 'Tersinkron · ' + new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}));
@@ -1203,7 +1340,8 @@ function renderTable() {
   }
 
   tbody.innerHTML = filtered.map((d, i) => {
-    const ov    = d.status !== 'Posted' && d.tanggal && d.tanggal < today;
+    // "Perlu revisi" selalu tampil sebagai revisi (butuh tindakan), bukan Terlambat
+    const ov    = d.status !== 'Posted' && d.status !== ST_REVISI && d.tanggal && d.tanggal < today;
     const isDone = d.status === 'Posted';
 
     // date cell
@@ -1225,8 +1363,11 @@ function renderTable() {
       : `<span class="badge ${badgeClass(d.status)}">${statusLabel(d.status)}</span>`;
 
     // reschedule button only for overdue rows
-    const reschedBtn = ov
+    const reschedBtn = ov && !isKontrib()
       ? `<button class="btn btn-ghost btn-sm" onclick="openReschedule('${d.recId}')" title="Geser Jadwal">📅</button>` : '';
+    const editLbl = isKontrib()
+      ? (d.status === ST_REVISI ? 'Perbaiki' : bisaDiubahKontrib(d) ? 'Edit' : 'Lihat')
+      : (d.status === ST_DIAJUKAN ? 'Review' : 'Edit');
 
     return `
       <tr class="data-row ${ov ? 'overdue' : ''} ${isDone ? 'posted-row' : ''}">
@@ -1249,7 +1390,7 @@ function renderTable() {
         <td class="col-action">
           <div class="action-group">
             ${reschedBtn}
-            <button class="btn btn-primary btn-sm" onclick="openEditModal('${d.recId}')">Edit</button>
+            <button class="btn btn-primary btn-sm" onclick="openEditModal('${d.recId}')">${editLbl}</button>
           </div>
         </td>
       </tr>`;
@@ -1281,6 +1422,8 @@ function fmtDateShort(str) {
 
 function badgeClass(s) {
   return {
+    'Diajukan':       'badge-diajukan',
+    'Perlu revisi':   'badge-revisi',
     'Draft':          'badge-draft',
     'Naskah selesai': 'badge-naskah',
     'Desain selesai': 'badge-desain',
@@ -1292,6 +1435,8 @@ function badgeClass(s) {
 
 function statusLabel(s) {
   return {
+    'Diajukan':       'Menunggu Review',
+    'Perlu revisi':   'Perlu Revisi',
     'Draft':          'Belum Dikerjakan',
     'Naskah selesai': 'Naskah Selesai',
     'Desain selesai': 'Desain Selesai',
@@ -1358,7 +1503,74 @@ function openAddModal(date = '') {
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'none';
+  if (isKontrib()) {
+    document.getElementById('modalTitle').textContent = 'Ajukan Konten';
+    document.getElementById('inputStatus').value      = ST_DIAJUKAN;
+  }
+  setupModalRole(null);
   document.getElementById('modalOverlay').classList.add('active');
+}
+
+// Atur modal sesuai peran: kontributor (ajukan / perbaiki / lihat saja) atau owner (review).
+function setupModalRole(d) {
+  const k = isKontrib();
+  const modal = document.querySelector('#modalOverlay .modal');
+  const btnSave = document.getElementById('btnSave');
+  const editable = !k || bisaDiubahKontrib(d);
+  modal.classList.toggle('readonly', !editable);
+  btnSave.style.display = editable ? '' : 'none';
+  if (k) {
+    document.getElementById('btnDelete').style.display = 'none';
+    btnSave.textContent = !d ? 'Ajukan' : d.status === ST_REVISI ? 'Ajukan ulang' : 'Simpan';
+    if (d) document.getElementById('modalTitle').textContent =
+      d.status === ST_REVISI ? 'Perbaiki Pengajuan' : editable ? 'Edit Pengajuan' : 'Detail Pengajuan';
+  }
+  document.getElementById('driveLabel').textContent = k
+    ? 'Link naskah / foto / video di Google Drive (wajib)' : 'Link Google Drive Folder (opsional)';
+  document.getElementById('notesLabel').textContent = k ? 'Catatan untuk reviewer (opsional)' : 'Catatan (opsional)';
+  document.getElementById('kontribHint').innerHTML = !k ? '' : !editable
+    ? `Status: <b>${esc(statusLabel(d.status))}</b>. Pengajuan ini sudah diproses owner, jadi tidak bisa diubah lagi.`
+    : 'Unggah naskah/foto/video ke Google Drive kamu, atur berbagi ke <b>siapa saja yang memiliki link</b> (atau ke owner), lalu tempel link-nya di bawah. Setelah dikirim, status jadi <b>Menunggu Review</b>.';
+
+  // catatan revisi dari owner
+  const note = document.getElementById('reviewNote');
+  const showNote = d && d.catatan_review && (d.status === ST_REVISI || !k);
+  note.classList.toggle('show', !!showNote);
+  note.innerHTML = showNote
+    ? `<b>✍️ ${d.status === ST_REVISI ? 'Catatan revisi dari reviewer' : 'Catatan revisi terakhir'}:</b>\n${esc(d.catatan_review)}` : '';
+
+  // kotak review owner untuk pengajuan yang menunggu
+  const rb = document.getElementById('reviewBox');
+  const showReview = !k && d && d.status === ST_DIAJUKAN;
+  rb.classList.toggle('show', !!showReview);
+  if (showReview) {
+    document.getElementById('reviewFrom').textContent = d.dibuat_oleh ? 'dari ' + d.dibuat_oleh : '';
+    document.getElementById('reviewText').value = '';
+    const fl = (d.format || '').toLowerCase();
+    document.getElementById('reviewNext').value =
+      /reels|video|tiktok/.test(fl) && d.drive_folder ? 'Desain selesai' : 'Naskah selesai';
+  }
+}
+
+async function reviewKirim(fields, pesan) {
+  if (!editingRecId) return;
+  try {
+    await atFetch(`&id=${editingRecId}`, 'PATCH', { fields });
+    await loadData();
+    closeModal();
+    showToast(pesan);
+  } catch (e) {
+    showToast('Gagal menyimpan review: ' + e.message, 'error');
+  }
+}
+function reviewSetujui() {
+  const next = document.getElementById('reviewNext').value;
+  reviewKirim({ status: next }, `Pengajuan disetujui → ${statusLabel(next)}. Pengaju dikabari lewat Telegram.`);
+}
+function reviewRevisi() {
+  const txt = document.getElementById('reviewText').value.trim();
+  if (!txt) { showToast('Tulis dulu catatan revisinya.', 'error'); document.getElementById('reviewText').focus(); return; }
+  reviewKirim({ status: ST_REVISI, catatan_review: txt }, 'Permintaan revisi terkirim ke pengaju.');
 }
 
 function openEditModal(recId) {
@@ -1379,6 +1591,7 @@ function openEditModal(recId) {
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'inline-flex';
+  setupModalRole(d);
   document.getElementById('modalOverlay').classList.add('active');
 }
 
@@ -1469,6 +1682,28 @@ async function saveContent() {
     catatan:  document.getElementById('inputNotes').value.trim(),
     drive_folder_url: document.getElementById('inputDriveFolder').value.trim()
   };
+  if (isKontrib()) {
+    // kontributor: status & link publikasi diatur server/owner; link materi wajib
+    if (!isHttp(fields.drive_folder_url)) {
+      showToast('Tempel link Google Drive naskah/foto/video (diawali https://).', 'error'); return;
+    }
+    delete fields.status;
+    const btnK = document.getElementById('btnSave'), isEditK = !!editingRecId;
+    const d = isEditK ? allData.find(r => r.recId === editingRecId) : null;
+    btnK.disabled = true; btnK.textContent = 'Mengirim…';
+    try {
+      if (isEditK) await atFetch(`&id=${editingRecId}`, 'PATCH', { fields });
+      else await atFetch('', 'POST', { fields });
+      await loadData();
+      closeModal();
+      showToast(!isEditK ? 'Pengajuan terkirim. Owner akan mereview.'
+        : d && d.status === ST_REVISI ? 'Revisi diajukan ulang. Owner akan mereview.' : 'Pengajuan diperbarui.');
+    } catch (e) {
+      showToast('Gagal mengirim: ' + e.message, 'error');
+      btnK.disabled = false; setupModalRole(d);
+    }
+    return;
+  }
   // link manual: hanya platform yang masih tercantum, wajib URL http(s)
   const keys = platform.split(',').map(pfKey).filter(Boolean);
   const salah = keys.filter(k => pubDraft[k] && !isHttp(pubDraft[k]));
@@ -1508,6 +1743,52 @@ async function deleteContent() {
   } catch (e) {
     showToast('Gagal menghapus: ' + e.message, 'error');
   }
+}
+
+// ── HUBUNGKAN TELEGRAM (kode sekali-pakai, berlaku 30 menit) ──
+function tgBodyLinked() {
+  return `✅ Telegram kamu sudah tertaut dengan <b>${esc(ME.email)}</b>. Notifikasi status pengajuan dikirim oleh <b>@${esc(ME.bot)}</b>.`
+       + `<br><br><a onclick="newTgCode()" style="cursor:pointer;color:var(--accent)">Tautkan ke akun Telegram lain</a>`;
+}
+async function newTgCode() {
+  const body = document.getElementById('tgBody');
+  body.innerHTML = 'Membuat kode…';
+  try {
+    const r = await atFetch('?action=tg_code');
+    ME.bot = r.bot || ME.bot;
+    body.innerHTML =
+      `1. Klik tombol ini (membuka Telegram):<br>`
+      + `<a class="btn btn-primary btn-sm" href="${esc(r.link)}" target="_blank" rel="noopener" style="margin:6px 0">Buka @${esc(r.bot)}</a>`
+      + `<br>2. Di Telegram, tekan <b>Start</b>. Kalau tombol Start tidak muncul, kirim kode ini ke bot:<br>`
+      + `<span class="tg-code">${esc(r.code)}</span>`
+      + `<br>3. Kembali ke sini, klik <b>Cek tautan</b>.<br><span style="color:var(--muted);font-size:.76rem">Kode berlaku 30 menit.</span>`;
+  } catch (e) {
+    body.innerHTML = 'Gagal membuat kode: ' + esc(e.message);
+  }
+}
+function openTgModal() {
+  document.getElementById('tgOverlay').classList.add('active');
+  if (ME.telegram) document.getElementById('tgBody').innerHTML = tgBodyLinked();
+  else newTgCode();
+}
+function closeTgModal() { document.getElementById('tgOverlay').classList.remove('active'); }
+async function checkTg() {
+  const btn = document.getElementById('btnTgCheck');
+  btn.disabled = true; btn.textContent = 'Mengecek…';
+  try {
+    const r = await atFetch('?action=tg_check');
+    ME.telegram = !!r.telegram;
+    applyRole();
+    if (ME.telegram) {
+      document.getElementById('tgBody').innerHTML = tgBodyLinked();
+      showToast('Telegram tertaut. Notifikasi status akan dikirim ke sana.');
+    } else {
+      showToast('Belum tertaut. Pastikan sudah menekan Start / mengirim kode ke bot, lalu cek lagi.', 'error');
+    }
+  } catch (e) {
+    showToast('Gagal mengecek: ' + e.message, 'error');
+  }
+  btn.disabled = false; btn.textContent = 'Cek tautan';
 }
 
 // ── RESCHEDULE ────────────────────────────────────────────
@@ -1630,8 +1911,9 @@ function esc(s) {
 function isoDate(y, m, d) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
 function isOverdue(d) { return d.status !== 'Posted' && d.tanggal && d.tanggal < today; }
 function statusKey(d) {
+  if (d.status === 'Perlu revisi') return 'revisi';
   if (isOverdue(d)) return 'overdue';
-  return { 'Draft':'draft', 'Naskah selesai':'naskah', 'Desain selesai':'desain', 'Siap posting':'siap', 'Terjadwal':'terjadwal', 'Posted':'posted' }[d.status] || 'draft';
+  return { 'Diajukan':'diajukan', 'Draft':'draft', 'Naskah selesai':'naskah', 'Desain selesai':'desain', 'Siap posting':'siap', 'Terjadwal':'terjadwal', 'Posted':'posted' }[d.status] || 'draft';
 }
 function hariBesarOn(dateIso) {
   return HARI_BESAR.filter(h => h.sampai ? (dateIso >= h.t && dateIso <= h.sampai) : h.t === dateIso);
@@ -1880,7 +2162,9 @@ async function loadStats() {
 
 function kodeOf(r) {
   const m = String(r.recId || '').match(/K-JPR-\d{4}-\d{2}-M?\d+/) || String(r.catatan || '').match(/K-JPR-\d{4}-\d{2}-M?\d+/);
-  return m ? m[0] : '';
+  if (m) return m[0];
+  // kode cadangan untuk pengajuan kontributor tanpa K-JPR (sama dengan kodeDari_ di Code.gs)
+  return r.recId ? 'U-' + String(r.recId).slice(0, 8) : '';
 }
 const fmtK   = n => { n = +n || 0; return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',') + ' rb' : String(n); };
 const fmtPct = x => isFinite(x) ? (x * 100).toFixed(1).replace('.', ',') + '%' : '–';
@@ -1955,9 +2239,11 @@ function renderStats() {
 
   let h = '<div class="st-wrap">';
   h += `<div class="st-meta">Sumber: Repliz · disinkron ${STATS.sync.time ? esc(STATS.sync.time.replace('T', ' ').slice(0, 16)) + ' WIT' : '(belum pernah)'} · angka IG/FB stabil ±24 jam setelah tayang</div>`;
+  if (isKontrib()) h += '<div class="st-note" style="background:var(--accent-lt);color:#1e3a8a;border-color:#c7d2fe">📊 Statistik <b>konten yang kamu ajukan</b> setelah tayang. Angka muncul setelah sinkron Repliz berikutnya (06.00 / 18.00 WIT).</div>';
   if (STATS.sync.note) h += `<div class="st-note">⚠ ${STATS.sync.note.split(' | ').map(esc).join('<br>⚠ ')}</div>`;
 
   // Akun
+  if (!isKontrib()) {
   h += '<div class="st-sec">Akun</div><div class="st-grid4">';
   const accs = ['instagram', 'facebook', 'tiktok', 'youtube'].map(p => (STATS.accounts || []).find(a => a.platform === p)).filter(Boolean);
   if (!accs.length) h += '<div class="st-card st-empty" style="grid-column:1/-1">Belum ada data akun.</div>';
@@ -1970,6 +2256,7 @@ function renderStats() {
       ${a.catatan ? `<div class="st-acc-warn">⚠ ${esc(a.catatan)}</div>` : ''}</div>`;
   });
   h += '</div>';
+  }
 
   // KPI periode
   const tot = k => groups.reduce((s, g) => s + g[k], 0);
@@ -1978,7 +2265,7 @@ function renderStats() {
   const aw = watch.length ? watch.reduce((s, p) => s + p.avg_watch, 0) / watch.length : 0;
   const diKal = groups.filter(g => g.kode).length;
   h += `<div class="st-sec">Ringkasan ${esc(bulanLbl)}${pf ? ' · ' + PF_INFO[pf].n : ''}</div><div class="st-grid6">
-    ${[['Konten tayang', groups.length, `${diKal} dari kalender · ${groups.length - diKal} di luar`],
+    ${[['Konten tayang', groups.length, isKontrib() ? 'dari pengajuanmu' : `${diKal} dari kalender · ${groups.length - diKal} di luar`],
        ['Total views', fmtK(tot('views')), 'semua postingan'],
        ['Total reach', fmtK(reachSum), 'akun unik terjangkau (IG/FB/TikTok)'],
        ['Interaksi', fmtN(tot('inter')), 'like + komentar + share + simpan'],
@@ -1992,7 +2279,7 @@ function renderStats() {
     <div class="st-card"><div class="st-h"><h3>Views per konten (10 teratas)</h3>
       <div class="st-legend">${pfs.map(p => `<span><i style="background:${PF_INFO[p].c}"></i>${PF_INFO[p].n}</span>`).join('')}</div></div>
       <div id="stBars"></div></div>
-    <div class="st-card"><div class="st-h"><h3>Tren harian per platform</h3><span class="st-meta">${esc(bulanLbl)}</span></div><div class="st-spark-grid" id="stSparks"></div></div>
+    ${isKontrib() ? '' : `<div class="st-card"><div class="st-h"><h3>Tren harian per platform</h3><span class="st-meta">${esc(bulanLbl)}</span></div><div class="st-spark-grid" id="stSparks"></div></div>`}
     <div class="st-card"><div class="st-h"><h3>Performa per konten</h3><span class="st-meta">Klik baris untuk detail · klik judul kolom untuk mengurutkan</span></div>
       <div class="st-rule" id="stRule"></div>
       <div style="overflow-x:auto"><table class="st-table"><thead><tr>
@@ -2003,7 +2290,7 @@ function renderStats() {
   el.innerHTML = h;
 
   stRenderBars(groups, pfs);
-  stRenderSparks(ym, pf);
+  if (!isKontrib()) stRenderSparks(ym, pf);
   stRenderTable(groups);
   if (!groups.some(g => g.key === STSEL)) STSEL = (groups.slice().sort((a, b) => b.views - a.views)[0] || {}).key || null;
   stRenderDetail(groups);
@@ -2135,7 +2422,7 @@ function stRenderDetail(groups) {
   h += `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">` +
     (g.row && g.row.drive_folder ? `<a class="btn btn-ghost btn-sm" href="${esc(g.row.drive_folder)}" target="_blank" rel="noopener">📂 Folder Drive</a>` : '') +
     (g.row ? `<button class="btn btn-ghost btn-sm" onclick="openEditModal('${g.row.recId}')">Edit konten</button>` : '') + '</div>';
-  if (!g.kode) h += `<div class="st-meta" style="margin-top:10px">Postingan ini belum terhubung ke kalender. Isi kolom <code>kode_manual</code> di tab <code>statistik</code> (Sheets) dengan kode K-JPR-nya bila perlu.</div>`;
+  if (!g.kode && !isKontrib()) h += `<div class="st-meta" style="margin-top:10px">Postingan ini belum terhubung ke kalender. Isi kolom <code>kode_manual</code> di tab <code>statistik</code> (Sheets) dengan kode K-JPR-nya bila perlu.</div>`;
   el.innerHTML = h;
   bindTips(el);
 }

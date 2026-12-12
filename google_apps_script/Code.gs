@@ -40,12 +40,26 @@ function verifyIdToken_(idToken) {
   }
 }
 
+function emailList_(key) {
+  return String(cfg_(key) || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+}
+
+// Akses: ALLOWED_EMAILS = akses penuh (edit, review, statistik); KONTRIBUTOR_EMAILS = hanya
+// mengajukan konten & melihat pengajuannya sendiri (lihat SETUP.md §10). Kontributor tidak
+// perlu dicantumkan juga di ALLOWED_EMAILS.
 function isEmailAllowed_(email) {
   if (!email) return false;
-  var raw = cfg_('ALLOWED_EMAILS') || '';
-  var allowed = raw.split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
-  return allowed.indexOf(email.toLowerCase()) !== -1;
+  var e = email.toLowerCase();
+  return emailList_('ALLOWED_EMAILS').indexOf(e) !== -1 || emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1;
 }
+
+/** 'kontributor' kalau email ada di KONTRIBUTOR_EMAILS (dan tidak di ALLOWED_EMAILS), selain itu 'penuh'. */
+function roleOf_(email) {
+  var e = String(email || '').toLowerCase();
+  if (emailList_('ALLOWED_EMAILS').indexOf(e) !== -1) return 'penuh';
+  return emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1 ? 'kontributor' : 'penuh';
+}
+function isKontributor_(email) { return roleOf_(email) === 'kontributor'; }
 
 /**
  * Cek akses dari request (id_token dikirim sebagai query param oleh index.html).
@@ -61,7 +75,14 @@ function authorizeRequest_(e) {
 
 // link_publikasi: link manual per platform, satu baris per platform ("Instagram: https://...").
 // Link otomatis tetap dari tab statistik (syncRepliz); yang manual menang di dashboard.
-var COLUMNS = ['id', 'judul', 'tanggal', 'format', 'platform', 'status', 'catatan', 'tanggal_asal', 'drive_folder_url', 'link_publikasi'];
+// catatan_review: catatan owner saat meminta revisi pengajuan kontributor.
+var COLUMNS = ['id', 'judul', 'tanggal', 'format', 'platform', 'status', 'catatan', 'tanggal_asal', 'drive_folder_url', 'link_publikasi', 'catatan_review'];
+
+// --- ALUR PENGAJUAN KONTRIBUTOR ---
+var ST_DIAJUKAN = 'Diajukan', ST_REVISI = 'Perlu revisi';
+// field yang boleh diisi/diubah kontributor; status & catatan_review diatur server/owner
+var KONTRIB_FIELDS = ['judul', 'tanggal', 'format', 'platform', 'catatan', 'drive_folder_url'];
+function aksesDitolak_(pesan) { var e = new Error('Akses ditolak: ' + pesan); e.forbidden = true; return e; }
 
 // --- AUDIT (siapa membuat/mengubah) ---
 // Kolom audit diisi SERVER dari email hasil verifikasi id_token, tidak pernah dari isian browser.
@@ -145,7 +166,7 @@ function notifyChange_(email, aksi, judul, notif, waktu) {
   if (String(cfg_('NOTIFY_CHANGES') || '').toLowerCase() === 'off') return;
   if (email && skipEmails_().indexOf(String(email).toLowerCase()) !== -1) return;
 
-  var head = { tambah: '➕ Konten ditambah', ubah: '✏️ Konten diubah', hapus: '🗑️ Konten dihapus' }[aksi] || aksi;
+  var head = notif.head || { tambah: '➕ Konten ditambah', ubah: '✏️ Konten diubah', hapus: '🗑️ Konten dihapus' }[aksi] || aksi;
   var msg = [head, '👤 ' + (email || '(tanpa email)'),
              '📌 ' + (judul || '(tanpa judul)') + (notif.tanggal ? ' (' + fmtTgl_(notif.tanggal) + ')' : '')];
   (notif.lines || []).forEach(function (l) {
@@ -157,6 +178,136 @@ function notifyChange_(email, aksi, judul, notif, waktu) {
   var text = msg.join('\n');
   if (text.length > TG_MAX) text = text.slice(0, TG_MAX) + '\n…(dipotong, lihat tab log_aktivitas)';
   sendTelegram_(text, cfg_('TELEGRAM_CHAT_ID_LOG') || '');
+}
+
+// --- NOTIFIKASI KE KONTRIBUTOR + TAUTAN TELEGRAM (SETUP.md §10) ---
+var TG_USERS_TAB = 'telegram_users';
+var TG_USERS_COLS = ['email', 'chat_id', 'nama', 'ditautkan_pada'];
+var LABEL_STATUS_ = {
+  'Diajukan': 'Diajukan (menunggu review)', 'Perlu revisi': 'Perlu revisi', 'Draft': 'Belum dikerjakan',
+  'Naskah selesai': 'Disetujui — Naskah selesai', 'Desain selesai': 'Disetujui — Desain selesai',
+  'Siap posting': 'Disetujui — Siap tayang', 'Terjadwal': 'Terjadwal', 'Posted': 'Sudah tayang'
+};
+function labelStatus_(s) { return LABEL_STATUS_[s] || s; }
+function botUsername_() { return cfg_('TELEGRAM_BOT_USERNAME') || 'bbpomjpr_dash_bot'; }
+function dashboardUrl_() { return cfg_('DASHBOARD_URL') || 'https://marcomartinomarch2005.github.io/dashboard_konten_medsos_2026/'; }
+
+function tgUsersSheet_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID_());
+  var sh = ss.getSheetByName(TG_USERS_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(TG_USERS_TAB);
+    sh.getRange(1, 1, 1, TG_USERS_COLS.length).setValues([TG_USERS_COLS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:D').setNumberFormat('@');
+  }
+  return sh;
+}
+
+/** chat ID Telegram yang tertaut ke email, atau '' kalau belum. */
+function chatIdFor_(email) {
+  try {
+    var e = String(email || '').toLowerCase();
+    var sh = SpreadsheetApp.openById(SHEET_ID_()).getSheetByName(TG_USERS_TAB);
+    if (!sh || sh.getLastRow() < 2) return '';
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+    for (var i = vals.length - 1; i >= 0; i--) if (String(vals[i][0]).toLowerCase() === e) return String(vals[i][1]);
+  } catch (err) { Logger.log('chatIdFor_ gagal: ' + err); }
+  return '';
+}
+
+function simpanTautan_(email, chatId, nama) {
+  var sh = tgUsersSheet_(), e = String(email).toLowerCase();
+  var row = [e, String(chatId), String(nama || ''), nowStr_()];
+  if (sh.getLastRow() >= 2) {
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]).toLowerCase() === e) { sh.getRange(i + 2, 1, 1, 4).setValues([row]); return; }
+    }
+  }
+  sh.appendRow(row);
+}
+
+/** Kabari kontributor bahwa status/catatan review pengajuannya berubah. */
+function notifyPengaju_(pengaju, judul, tanggal, statusLama, statusBaru, catatanReview) {
+  try {
+    var chatId = chatIdFor_(pengaju);
+    if (!chatId) { Logger.log('notifyPengaju_: ' + pengaju + ' belum menautkan Telegram'); return; }
+    var head = statusBaru === ST_REVISI ? '🔁 Konten kamu perlu revisi'
+             : statusBaru === '(dihapus)' ? '🗑️ Pengajuan kamu dihapus owner'
+             : (statusLama === ST_DIAJUKAN || statusLama === ST_REVISI) && statusBaru !== ST_DIAJUKAN ? '✅ Pengajuan kamu disetujui'
+             : '📣 Status konten kamu berubah';
+    var msg = [head, '📌 ' + (judul || '(tanpa judul)') + (tanggal ? ' (' + fmtTgl_(tanggal) + ')' : '')];
+    if (statusBaru !== '(dihapus)') msg.push('Status: ' + labelStatus_(statusLama) + ' → ' + labelStatus_(statusBaru));
+    if (catatanReview && statusBaru === ST_REVISI) {
+      msg.push('', '✍️ Catatan reviewer:', String(catatanReview).slice(0, 1500));
+      msg.push('', 'Perbaiki di dashboard lalu klik "Ajukan ulang":');
+    } else {
+      msg.push('', 'Lihat di dashboard:');
+    }
+    msg.push(dashboardUrl_());
+    sendTelegram_(msg.join('\n').slice(0, TG_MAX), chatId);
+  } catch (err) {
+    Logger.log('notifyPengaju_ gagal: ' + err);
+  }
+}
+
+/**
+ * Buat kode tautan sekali-pakai (berlaku 30 menit) untuk email yang login.
+ * Kontributor membuka t.me/<bot>?start=<kode>; Telegram mengirim "/start <kode>" ke bot.
+ */
+function buatKodeTelegram_(email) {
+  var abjad = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', kode = '';
+  for (var i = 0; i < 6; i++) kode += abjad.charAt(Math.floor(Math.random() * abjad.length));
+  CacheService.getScriptCache().put('tg:' + kode, String(email).toLowerCase(), 1800);
+  var bot = botUsername_();
+  return { code: kode, bot: bot, link: 'https://t.me/' + bot + '?start=' + kode, telegram: !!chatIdFor_(email) };
+}
+
+/**
+ * Proses pesan baru ke bot (getUpdates): tautkan "/start KODE" atau "KODE" ke email pemilik kode.
+ * Dipanggil dari tombol "Cek tautan" di dashboard; tidak butuh trigger.
+ */
+function prosesPesanTelegram_() {
+  var token = cfg_('TELEGRAM_BOT_TOKEN');
+  if (!token) return 0;
+  var props = PropertiesService.getScriptProperties();
+  var offset = Number(props.getProperty('TG_UPDATE_OFFSET') || 0);
+  var res = UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getUpdates?timeout=0&allowed_updates=%5B%22message%22%5D'
+    + (offset ? '&offset=' + offset : ''), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) { Logger.log('getUpdates gagal: ' + res.getContentText()); return 0; }
+  var updates = (JSON.parse(res.getContentText()).result) || [], cache = CacheService.getScriptCache(), n = 0;
+  updates.forEach(function (u) {
+    offset = Math.max(offset, u.update_id + 1);
+    var m = u.message;
+    if (!m || !m.chat || m.chat.type !== 'private' || !m.text) return;
+    var t = String(m.text).trim(), cocok = t.match(/^\/start(?:\s+([A-Za-z0-9]{6}))?$/) || t.match(/^([A-Za-z0-9]{6})$/);
+    if (!cocok) return;
+    var kode = (cocok[1] || '').toUpperCase();
+    var nama = [m.from && m.from.first_name, m.from && m.from.last_name].filter(Boolean).join(' ');
+    if (!kode) {
+      sendTelegram_('Halo! Untuk menerima notifikasi status konten, buka dashboard → "🔔 Hubungkan Telegram", lalu klik link yang muncul.\n' + dashboardUrl_(), String(m.chat.id));
+      return;
+    }
+    var email = cache.get('tg:' + kode);
+    if (!email) {
+      sendTelegram_('Kode ' + kode + ' tidak valid atau sudah kedaluwarsa (30 menit). Buat kode baru di dashboard → "🔔 Hubungkan Telegram".', String(m.chat.id));
+      return;
+    }
+    simpanTautan_(email, m.chat.id, nama);
+    cache.remove('tg:' + kode);
+    sendTelegram_('✅ Telegram tertaut dengan ' + email + '.\nKamu akan menerima notifikasi setiap status konten yang kamu ajukan berubah.', String(m.chat.id));
+    n++;
+  });
+  props.setProperty('TG_UPDATE_OFFSET', String(offset));
+  return n;
+}
+
+function cekTautanTelegram_(email) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { prosesPesanTelegram_(); } finally { lock.releaseLock(); }
+  return { telegram: !!chatIdFor_(email), bot: botUsername_() };
 }
 // ----------------------------------------------------------------
 
@@ -235,16 +386,31 @@ function findRowIndexById_(id) {
  */
 function doGet(e) {
   try {
-    if (!authorizeRequest_(e)) return jsonOutput_({ error: 'unauthorized' });
-    if (e.parameter && e.parameter.action === 'stats') return jsonOutput_(readStats_());
+    var email = authorizeRequest_(e);
+    if (!email) return jsonOutput_({ error: 'unauthorized' });
+    var role = roleOf_(email);
+    var action = e.parameter && e.parameter.action;
+
+    if (action === 'stats') return jsonOutput_(readStats_(email));  // kontributor: hanya kontennya sendiri
+    if (action === 'tg_code')  return jsonOutput_(buatKodeTelegram_(email));
+    if (action === 'tg_check') return jsonOutput_(cekTautanTelegram_(email));
+
     var rows = readAllRows_();
+    if (role === 'kontributor') {
+      // kontributor hanya menerima pengajuannya sendiri (difilter di server, bukan disembunyikan di browser)
+      var me = email.toLowerCase();
+      rows = rows.filter(function (r) { return String(r.fields.dibuat_oleh || '').toLowerCase() === me; });
+    }
     rows.sort(function (a, b) {
       return (a.fields.tanggal || '').localeCompare(b.fields.tanggal || '');
     });
     var records = rows.map(function (r) { return { id: r.id, fields: r.fields }; });
-    return jsonOutput_({ records: records, offset: '' });
+    return jsonOutput_({
+      records: records, offset: '',
+      me: { email: email, role: role, telegram: !!chatIdFor_(email), bot: botUsername_() }
+    });
   } catch (err) {
-    return jsonOutput_({ error: String(err) });
+    return jsonOutput_({ error: String(err.message || err) });
   }
 }
 
@@ -265,13 +431,15 @@ function doPost(e) {
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
+      var role = roleOf_(email);
       if (method === 'POST') {
-        return jsonOutput_(createRecord_(fields, email));
+        return jsonOutput_(createRecord_(fields, email, role));
       } else if (method === 'PATCH') {
         if (!id) return jsonOutput_({ error: 'Missing id untuk update' });
-        return jsonOutput_(updateRecord_(id, fields, email));
+        return jsonOutput_(updateRecord_(id, fields, email, role));
       } else if (method === 'DELETE') {
         if (!id) return jsonOutput_({ error: 'Missing id untuk delete' });
+        if (role === 'kontributor') throw aksesDitolak_('kontributor tidak bisa menghapus konten. Minta owner menghapusnya.');
         deleteRecord_(id, email);
         return jsonOutput_({ deleted: true, id: id });
       }
@@ -280,11 +448,24 @@ function doPost(e) {
       lock.releaseLock();
     }
   } catch (err) {
-    return jsonOutput_({ error: String(err) });
+    return jsonOutput_({ error: String(err.message || err) });
   }
 }
 
-function createRecord_(fields, email) {
+/** Isian kontributor: hanya field naskah yang diizinkan; status & catatan_review diatur server. */
+function saringKontributor_(fields) {
+  var out = {};
+  KONTRIB_FIELDS.forEach(function (k) { if (fields[k] !== undefined) out[k] = fields[k]; });
+  return out;
+}
+
+function createRecord_(fields, email, role) {
+  var kontrib = role === 'kontributor';
+  if (kontrib) {
+    fields = saringKontributor_(fields);
+    fields.status = ST_DIAJUKAN;          // pengajuan kontributor selalu menunggu review owner
+    if (!normVal_(fields.judul) || !normVal_(fields.tanggal)) throw new Error('Judul dan tanggal wajib diisi.');
+  }
   var sheet = getSheet_();
   var id = Utilities.getUuid();
   var h = headerIndex_(sheet);   // ikuti urutan header di sheet, bukan urutan COLUMNS
@@ -303,7 +484,11 @@ function createRecord_(fields, email) {
     .map(function (c) { return c + ': ' + normVal_(fields[c]); });
   var ringkas = ['format', 'platform', 'status'].filter(function (c) { return normVal_(fields[c]) !== ''; })
     .map(function (c) { return c + ': ' + normVal_(fields[c]); });
-  writeLog_(email, 'tambah', id, fields.judul, isi.join('\n'), { tanggal: normVal_(fields.tanggal), lines: ringkas });
+  if (kontrib && normVal_(fields.drive_folder_url)) ringkas.push('link: ' + normVal_(fields.drive_folder_url));
+  writeLog_(email, 'tambah', id, fields.judul, isi.join('\n'), {
+    tanggal: normVal_(fields.tanggal), lines: ringkas,
+    head: kontrib ? '📥 Pengajuan baru — menunggu review' : ''
+  });
 
   var out = {};
   Object.keys(fields).forEach(function (k) { out[k] = fields[k]; });
@@ -311,7 +496,7 @@ function createRecord_(fields, email) {
   return { id: id, fields: out };
 }
 
-function updateRecord_(id, fields, email) {
+function updateRecord_(id, fields, email, role) {
   var sheet = getSheet_();
   var rowIdx = findRowIndexById_(id);
   if (rowIdx === -1) throw new Error('Record ' + id + ' tidak ditemukan');
@@ -319,6 +504,20 @@ function updateRecord_(id, fields, email) {
   var h = headerIndex_(sheet), colIdx = h.colIdx;
   var current = sheet.getRange(rowIdx, 1, 1, h.width).getValues()[0];
   var judulLama = normVal_(current[colIdx['judul']]);
+  var statusLama = normVal_(current[colIdx['status']]);
+  var reviewLama = colIdx['catatan_review'] !== undefined ? normVal_(current[colIdx['catatan_review']]) : '';
+  var pengaju = colIdx['dibuat_oleh'] !== undefined ? normVal_(current[colIdx['dibuat_oleh']]).toLowerCase() : '';
+  var ajukanUlang = false;
+
+  if (role === 'kontributor') {
+    // hanya pengajuan milik sendiri, dan hanya selama menunggu review / perlu revisi
+    if (pengaju !== String(email).toLowerCase()) throw aksesDitolak_('konten ini bukan pengajuanmu.');
+    if (statusLama !== ST_DIAJUKAN && statusLama !== ST_REVISI) {
+      throw aksesDitolak_('konten sudah diproses owner (status "' + statusLama + '"), tidak bisa diubah lagi.');
+    }
+    fields = saringKontributor_(fields);
+    if (statusLama === ST_REVISI) { fields.status = ST_DIAJUKAN; ajukanUlang = true; }  // simpan = ajukan ulang
+  }
 
   // Dashboard selalu mengirim semua isian form; catat hanya yang benar-benar berubah.
   var diff = [], diffMsg = [];
@@ -335,8 +534,18 @@ function updateRecord_(id, fields, email) {
     if (colIdx['diubah_oleh'] !== undefined) current[colIdx['diubah_oleh']] = email || '';
     if (colIdx['diubah_pada'] !== undefined) current[colIdx['diubah_pada']] = nowStr_();
     sheet.getRange(rowIdx, 1, 1, h.width).setValues([current]);
-    writeLog_(email, 'ubah', id, normVal_(current[colIdx['judul']]) || judulLama, diff.join('\n'),
-              { tanggal: normVal_(current[colIdx['tanggal']]), lines: diffMsg });
+    var judulBaru = normVal_(current[colIdx['judul']]) || judulLama;
+    var tglBaru = normVal_(current[colIdx['tanggal']]);
+    writeLog_(email, 'ubah', id, judulBaru, diff.join('\n'),
+              { tanggal: tglBaru, lines: diffMsg, head: ajukanUlang ? '🔁 Revisi diajukan ulang — menunggu review' : '' });
+
+    // Kabari kontributor pengaju kalau status / catatan review kontennya diubah orang lain.
+    var statusBaru = normVal_(current[colIdx['status']]);
+    var reviewBaru = colIdx['catatan_review'] !== undefined ? normVal_(current[colIdx['catatan_review']]) : '';
+    if (pengaju && pengaju !== String(email).toLowerCase() && isKontributor_(pengaju)
+        && (statusBaru !== statusLama || reviewBaru !== reviewLama)) {
+      notifyPengaju_(pengaju, judulBaru, tglBaru, statusLama, statusBaru, reviewBaru);
+    }
   }
 
   var merged = {};
@@ -363,6 +572,10 @@ function deleteRecord_(id, email) {
       .map(function (c) { return c + ': ' + snap[c]; })
       .concat(['Isi lengkap tersimpan di tab log_aktivitas.'])
   });
+  var pengaju = String(snap.dibuat_oleh || '').toLowerCase();
+  if (pengaju && pengaju !== String(email).toLowerCase() && isKontributor_(pengaju)) {
+    notifyPengaju_(pengaju, snap.judul, snap.tanggal, snap.status, '(dihapus)', '');
+  }
 }
 
 function jsonOutput_(obj) {
@@ -391,7 +604,7 @@ function sendTelegram_(text, chatIdOverride) {
 }
 
 function statusIcon_(status) {
-  return { 'Draft': '⚠️', 'Naskah selesai': '📝', 'Desain selesai': '🎨', 'Siap posting': '✅', 'Terjadwal': '📅', 'Posted': '✅' }[status] || '•';
+  return { 'Diajukan': '📥', 'Perlu revisi': '🔁', 'Draft': '⚠️', 'Naskah selesai': '📝', 'Desain selesai': '🎨', 'Siap posting': '✅', 'Terjadwal': '📅', 'Posted': '✅' }[status] || '•';
 }
 
 /** Trigger mingguan: Minggu 20:00 — deadline minggu ini + yang belum dikerjakan */
@@ -572,7 +785,12 @@ function kata_(s) {
 function kodeDari_(row) {
   var re = /K-JPR-\d{4}-\d{2}-M?\d+/;
   var m = String(row.id).match(re) || String(row.fields.catatan || '').match(re);
-  return m ? m[0] : '';
+  if (m) return m[0];
+  // Pengajuan kontributor biasanya belum punya kode K-JPR: pakai kode cadangan dari id baris
+  // supaya postingannya tetap tercocokkan dan muncul di statistik kontributor (SETUP.md §10.5).
+  // index.html kodeOf() memakai rumus yang sama.
+  var oleh = row.fields.dibuat_oleh;
+  return oleh && isKontributor_(oleh) ? 'U-' + String(row.id).slice(0, 8) : '';
 }
 var PF_NAMA_ = { instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok', youtube: 'youtube' };
 function cocokkan_(posts, rows) {
@@ -697,12 +915,27 @@ function syncRepliz() {
 }
 
 /** Data untuk tab Statistik dashboard (GET ?action=stats). */
-function readStats_() {
+function readStats_(email) {
   var posts = readTab_(STAT_TAB, STAT_COLS).map(function (p) {
     ['views', 'reach', 'like', 'comment', 'share', 'saved', 'interaksi', 'avg_watch', 'skip_rate', 'full_watch'].forEach(function (k) { p[k] = num_(p[k]); });
     p.kode = p.kode_manual || p.kode;
     return p;
   });
+  if (email && isKontributor_(email)) {
+    // Kontributor: hanya postingan dari konten yang dia ajukan. Statistik akun & tren harian
+    // (angka seluruh akun BBPOM) tidak dikirim.
+    var me = String(email).toLowerCase(), milik = {};
+    readAllRows_().forEach(function (r) {
+      if (String(r.fields.dibuat_oleh || '').toLowerCase() !== me) return;
+      var k = kodeDari_(r);
+      if (k) milik[k] = true;
+    });
+    return {
+      posts: posts.filter(function (p) { return p.kode && milik[p.kode]; }),
+      accounts: [], daily: [], scope: 'kontributor',
+      sync: { time: cfg_('STATS_LAST_SYNC') || '', note: '' }
+    };
+  }
   var akun = readTab_(STAT_AKUN_TAB, AKUN_COLS);
   var terakhir = {};
   akun.forEach(function (r) { if (!terakhir[r.platform] || r.tanggal > terakhir[r.platform].tanggal) terakhir[r.platform] = r; });
