@@ -96,15 +96,67 @@ function logSheet_() {
   return sh;
 }
 
-/** Catat satu aksi. Gagal mencatat tidak boleh menggagalkan aksi utamanya. */
-function writeLog_(email, aksi, id, judul, perubahan) {
+/**
+ * Catat satu aksi, lalu kirim notifikasi Telegram. Gagal mencatat/mengirim tidak boleh
+ * menggagalkan aksi utamanya. notif = { tanggal, lines } untuk isi pesan Telegram.
+ */
+function writeLog_(email, aksi, id, judul, perubahan, notif) {
+  var waktu = nowStr_();
   try {
     var teks = String(perubahan || '');
     if (teks.length > LOG_MAX_CELL) teks = teks.slice(0, LOG_MAX_CELL) + '\n…(dipotong)';
-    logSheet_().appendRow([nowStr_(), email || '', aksi, String(id || ''), String(judul || ''), teks]);
+    logSheet_().appendRow([waktu, email || '', aksi, String(id || ''), String(judul || ''), teks]);
   } catch (err) {
     Logger.log('writeLog_ gagal: ' + err);
   }
+  try {
+    notifyChange_(email, aksi, judul, notif || {}, waktu);
+  } catch (err) {
+    Logger.log('notifyChange_ gagal: ' + err);
+  }
+}
+
+// --- NOTIFIKASI TELEGRAM PER PERUBAHAN ---
+// Script Properties (semua opsional):
+//   NOTIFY_CHANGES       'off' untuk mematikan notifikasi perubahan
+//   NOTIFY_SKIP_EMAILS   email yang perubahannya TIDAK dikirim (pisah koma).
+//                        Kosong = pemilik script (akun yang men-deploy) dilewati.
+//   TELEGRAM_CHAT_ID_LOG chat tujuan khusus log; kosong = TELEGRAM_CHAT_ID (sama dengan reminder)
+var TG_MAX = 3800; // batas pesan Telegram 4096 karakter
+var BULAN_ = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function skipEmails_() {
+  var raw = cfg_('NOTIFY_SKIP_EMAILS');
+  if (!raw) {
+    try { raw = Session.getEffectiveUser().getEmail() || ''; } catch (err) { raw = ''; }
+  }
+  return String(raw).split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+}
+
+/** "2026-12-20" → "20 Des 2026"; "2026-12-12 10:12:09" → "12 Des 2026, 10.12" */
+function fmtTgl_(s) {
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  if (!m) return String(s || '');
+  var out = (+m[3]) + ' ' + BULAN_[+m[2] - 1] + ' ' + m[1];
+  return m[4] ? out + ', ' + m[4] + '.' + m[5] : out;
+}
+
+function notifyChange_(email, aksi, judul, notif, waktu) {
+  if (String(cfg_('NOTIFY_CHANGES') || '').toLowerCase() === 'off') return;
+  if (email && skipEmails_().indexOf(String(email).toLowerCase()) !== -1) return;
+
+  var head = { tambah: '➕ Konten ditambah', ubah: '✏️ Konten diubah', hapus: '🗑️ Konten dihapus' }[aksi] || aksi;
+  var msg = [head, '👤 ' + (email || '(tanpa email)'),
+             '📌 ' + (judul || '(tanpa judul)') + (notif.tanggal ? ' (' + fmtTgl_(notif.tanggal) + ')' : '')];
+  (notif.lines || []).forEach(function (l) {
+    l = String(l);
+    msg.push('• ' + (l.length > 300 ? l.slice(0, 300) + '…' : l));
+  });
+  msg.push('🕐 ' + fmtTgl_(waktu) + ' WIT');
+
+  var text = msg.join('\n');
+  if (text.length > TG_MAX) text = text.slice(0, TG_MAX) + '\n…(dipotong, lihat tab log_aktivitas)';
+  sendTelegram_(text, cfg_('TELEGRAM_CHAT_ID_LOG') || '');
 }
 // ----------------------------------------------------------------
 
@@ -249,7 +301,9 @@ function createRecord_(fields, email) {
 
   var isi = COLUMNS.filter(function (c) { return c !== 'id' && normVal_(fields[c]) !== ''; })
     .map(function (c) { return c + ': ' + normVal_(fields[c]); });
-  writeLog_(email, 'tambah', id, fields.judul, isi.join('\n'));
+  var ringkas = ['format', 'platform', 'status'].filter(function (c) { return normVal_(fields[c]) !== ''; })
+    .map(function (c) { return c + ': ' + normVal_(fields[c]); });
+  writeLog_(email, 'tambah', id, fields.judul, isi.join('\n'), { tanggal: normVal_(fields.tanggal), lines: ringkas });
 
   var out = {};
   Object.keys(fields).forEach(function (k) { out[k] = fields[k]; });
@@ -267,12 +321,13 @@ function updateRecord_(id, fields, email) {
   var judulLama = normVal_(current[colIdx['judul']]);
 
   // Dashboard selalu mengirim semua isian form; catat hanya yang benar-benar berubah.
-  var diff = [];
+  var diff = [], diffMsg = [];
   Object.keys(fields).forEach(function (key) {
     if (key === 'id' || COLUMNS.indexOf(key) === -1 || colIdx[key] === undefined) return; // abaikan kolom tak dikenal (mis. field lama Airtable) & kolom audit
     var lama = normVal_(current[colIdx[key]]), baru = normVal_(fields[key]);
     if (lama === baru) return;
     diff.push(key + ': "' + lama + '" → "' + baru + '"');
+    diffMsg.push(key + ': ' + (lama || '(kosong)') + ' → ' + (baru || '(kosong)'));
     current[colIdx[key]] = fields[key];
   });
 
@@ -280,7 +335,8 @@ function updateRecord_(id, fields, email) {
     if (colIdx['diubah_oleh'] !== undefined) current[colIdx['diubah_oleh']] = email || '';
     if (colIdx['diubah_pada'] !== undefined) current[colIdx['diubah_pada']] = nowStr_();
     sheet.getRange(rowIdx, 1, 1, h.width).setValues([current]);
-    writeLog_(email, 'ubah', id, normVal_(current[colIdx['judul']]) || judulLama, diff.join('\n'));
+    writeLog_(email, 'ubah', id, normVal_(current[colIdx['judul']]) || judulLama, diff.join('\n'),
+              { tanggal: normVal_(current[colIdx['tanggal']]), lines: diffMsg });
   }
 
   var merged = {};
@@ -301,7 +357,12 @@ function deleteRecord_(id, email) {
   ALL_COLS.forEach(function (c) { if (colIdx[c] !== undefined) snap[c] = normVal_(current[colIdx[c]]); });
 
   sheet.deleteRow(rowIdx);
-  writeLog_(email, 'hapus', id, snap.judul, 'isi sebelum dihapus: ' + JSON.stringify(snap));
+  writeLog_(email, 'hapus', id, snap.judul, 'isi sebelum dihapus: ' + JSON.stringify(snap), {
+    tanggal: snap.tanggal,
+    lines: ['format', 'platform', 'status'].filter(function (c) { return snap[c]; })
+      .map(function (c) { return c + ': ' + snap[c]; })
+      .concat(['Isi lengkap tersimpan di tab log_aktivitas.'])
+  });
 }
 
 function jsonOutput_(obj) {
@@ -314,9 +375,9 @@ function jsonOutput_(obj) {
 // REMINDER TELEGRAM — pengganti cron Hermes (lihat SETUP.md untuk trigger)
 // ══════════════════════════════════════════════════════════════
 
-function sendTelegram_(text) {
+function sendTelegram_(text, chatIdOverride) {
   var token  = cfg_('TELEGRAM_BOT_TOKEN');
-  var chatId = cfg_('TELEGRAM_CHAT_ID');
+  var chatId = chatIdOverride || cfg_('TELEGRAM_CHAT_ID');
   if (!token || !chatId) {
     Logger.log('TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID belum diset di Script Properties.');
     return;

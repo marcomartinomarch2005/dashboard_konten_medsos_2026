@@ -236,6 +236,34 @@ Batasan:
   sebagai owner sehingga tetap bisa menulis).
 - Nama tab bisa diganti lewat Script Property `LOG_TAB` (opsional).
 
+### 9.1 Notifikasi Telegram per perubahan
+
+Sejak 12 Des 2026, setiap baris `log_aktivitas` juga dikirim ke Telegram lewat bot yang sama
+dengan reminder (langkah 4). Contoh:
+
+```
+✏️ Konten diubah
+👤 anggota@gmail.com
+📌 Masak Besar Saat Natal, Simpan Makanan dengan Benar (20 Des 2026)
+• status: Draft → Desain selesai
+🕐 12 Des 2026, 10.12 WIT
+```
+
+Default: dikirim langsung per perubahan ke `TELEGRAM_CHAT_ID`; perubahan oleh **pemilik script**
+(akun yang men-deploy) tidak dikirim. Kalau Telegram gagal, simpan tetap berhasil (hanya
+notifikasinya yang hilang; log di Sheet tetap tercatat).
+
+Script Properties opsional:
+
+| Property | Isi |
+|---|---|
+| `NOTIFY_CHANGES` | `off` untuk mematikan notifikasi perubahan |
+| `NOTIFY_SKIP_EMAILS` | email yang perubahannya tidak dikirim, pisah koma. Kalau diisi, menggantikan default (pemilik script ikut dikirim kecuali dicantumkan) |
+| `TELEGRAM_CHAT_ID_LOG` | chat/grup khusus notifikasi perubahan; kosong = sama dengan reminder |
+
+Aktivasi: tempel `Code.gs` terbaru → Save → deploy ulang (*New version*). Kalau muncul
+*Authorization required*, setujui (izin baru untuk membaca email akun pemilik script).
+
 ---
 
 ## Setelah semua langkah di atas selesai
