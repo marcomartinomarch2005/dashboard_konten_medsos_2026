@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup — Audit Konten (1 Konten) · Dashboard BBPOM Jayapura</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --text: #1e2433;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --accent-lt: #eff6ff;
+    --teal: #0f766e;
+    --teal-bg: #f0fdfa;
+    --teal-bd: #99f6e4;
+    --orange: #c2410c;
+    --orange-bg: #fff7ed;
+    --orange-bd: #fed7aa;
+    --green: #15803d;
+    --green-bg: #f0fdf4;
+    --green-bd: #bbf7d0;
+    --purple: #6d28d9;
+    --purple-bg: #f5f3ff;
+    --purple-bd: #ddd6fe;
+    --shadow: 0 4px 20px rgba(15, 23, 42, .06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 24px 16px 48px;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+
+  /* Mockup ribbon */
+  .mock-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: #1e293b; color: #f8fafc; padding: 10px 16px; border-radius: 12px;
+    font-size: .8rem; margin-bottom: 18px;
+  }
+  .mock-bar b { color: #93c5fd; }
+  .mock-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 13px; border-radius: 8px; font-size: .78rem; font-weight: 600;
+    border: 1px solid var(--border); background: #fff; color: var(--text);
+    cursor: pointer; text-decoration: none; font-family: inherit;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-teal { background: var(--teal-bg); border-color: #5eead4; color: var(--teal); }
+  .btn-teal:hover { background: #ccfbf1; }
+  .btn-dark { background: #334155; border-color: #475569; color: #f8fafc; }
+  .btn-dark:hover { background: #475569; }
+  .btn-dark.active { background: var(--accent); border-color: var(--accent); }
+
+  /* Main modal/card frame */
+  .dialog {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; box-shadow: var(--shadow); overflow: hidden;
+  }
+  .dialog-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding: 18px 22px; border-bottom: 1px solid var(--border); background: #fafbff;
+  }
+  .dialog-head .kicker {
+    font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 4px;
+  }
+  .dialog-head h1 { font-size: 1.15rem; font-weight: 700; line-height: 1.3; }
+  .dialog-head .meta { font-size: .78rem; color: var(--muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 999px; font-size: .73rem; font-weight: 700;
+    background: var(--green-bg); color: var(--green); border: 1px solid var(--green-bd);
+  }
+  .status-pill.rev { background: var(--orange-bg); color: var(--orange); border-color: var(--orange-bd); }
+  .status-pill.sub { background: var(--teal-bg); color: var(--teal); border-color: var(--teal-bd); }
+  .status-pill.ok  { background: var(--accent-lt); color: #1d4ed8; border-color: #bfdbfe; }
+  .status-pill.file { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-bd); }
+
+  .dialog-body { padding: 20px 22px; }
+
+  /* Summary KPI grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px;
+  }
+  @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #fbfcfe;
+  }
+  .kpi .lbl { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .kpi .val { font-size: .88rem; font-weight: 700; margin-top: 4px; word-break: break-word; }
+  .kpi .sub { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+  /* Review highlight banner */
+  .review-summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: var(--teal-bg); border: 1px solid var(--teal-bd); border-radius: 12px;
+    padding: 12px 16px; margin-bottom: 18px; font-size: .82rem; color: #115e59;
+  }
+  .review-summary .links { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Stepper */
+  .stepper {
+    display: flex; align-items: center; gap: 0; margin-bottom: 22px;
+    overflow-x: auto; padding-bottom: 4px;
+  }
+  .step {
+    display: flex; align-items: center; flex: 1; min-width: 105px;
+    position: relative;
+  }
+  .step:last-child { flex: 0 0 auto; min-width: auto; }
+  .step-dot {
+    width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+    background: var(--accent); color: #fff; font-size: .7rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1;
+  }
+  .step.warn .step-dot { background: #ea580c; }
+  .step.done .step-dot { background: #16a34a; }
+  .step-lbl { margin-left: 7px; margin-right: 10px; }
+  .step-lbl b { display: block; font-size: .74rem; line-height: 1.2; }
+  .step-lbl span { display: block; font-size: .67rem; color: var(--muted); white-space: nowrap; }
+  .step-line { flex: 1; height: 2px; background: #cbd5e1; margin-right: 10px; min-width: 14px; }
+
+  /* Filter tabs */
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .section-head h2 { font-size: .92rem; font-weight: 700; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    padding: 5px 11px; border-radius: 999px; font-size: .75rem; font-weight: 600;
+    border: 1px solid var(--border); background: #fff; color: var(--muted); cursor: pointer;
+  }
+  .tab.active { background: var(--accent-lt); border-color: #93c5fd; color: var(--accent); }
+
+  /* Timeline */
+  .timeline { position: relative; padding-left: 28px; }
+  .timeline::before {
+    content: ""; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--border);
+  }
+  .tl-item { position: relative; margin-bottom: 14px; }
+  .tl-item:last-child { margin-bottom: 0; }
+  .tl-item.hidden { display: none; }
+  .tl-dot {
+    position: absolute; left: -28px; top: 12px; width: 20px; height: 20px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: .68rem;
+    border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); background: #e2e8f0;
+  }
+  .tl-dot.tambah { background: #ccfbf1; color: #0f766e; }
+  .tl-dot.file   { background: #ede9fe; color: #6d28d9; }
+  .tl-dot.revisi { background: #ffedd5; color: #c2410c; }
+  .tl-dot.setuju { background: #dbeafe; color: #1d4ed8; }
+  .tl-dot.tayang { background: #dcfce7; color: #15803d; }
+
+  .tl-card {
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #fff;
+    transition: border-color .15s;
+  }
+  .tl-card:hover { border-color: #cbd5e1; }
+  .tl-card.highlight-rev { background: #fffaf5; border-color: var(--orange-bd); }
+  .tl-card.highlight-ok  { background: #f8fbff; border-color: #bfdbfe; }
+  .tl-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .tl-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .84rem; font-weight: 700; }
+  .tl-time { font-size: .74rem; color: var(--muted); white-space: nowrap; }
+  .tl-actor { font-size: .77rem; color: var(--muted); margin-top: 3px; }
+  .tl-actor b { color: var(--text); font-weight: 600; }
+  .tl-role {
+    font-size: .67rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; margin-left: 4px;
+    background: #f1f5f9; color: #475569; text-transform: uppercase; letter-spacing: .03em;
+  }
+  .tl-role.owner { background: #dbeafe; color: #1e40af; }
+  .tl-role.kontrib { background: #ccfbf1; color: #115e59; }
+
+  .tl-note {
+    margin-top: 8px; padding: 8px 11px; border-radius: 8px; font-size: .79rem;
+    background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+  }
+  .tl-files {
+    margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 5px; font-size: .73rem;
+    padding: 4px 9px; border-radius: 7px; background: #f8fafc; border: 1px solid var(--border);
+    color: #334155;
+  }
+  .file-chip small { color: var(--muted); }
+
+  /* Diff toggle */
+  .diff-toggle {
+    margin-top: 8px; background: none; border: none; color: var(--accent);
+    font-size: .74rem; font-weight: 600; cursor: pointer; padding: 0; font-family: inherit;
+  }
+  .diff-toggle:hover { text-decoration: underline; }
+  .diff-box {
+    display: none; margin-top: 8px; border-radius: 8px; background: #f8fafc;
+    border: 1px solid var(--border); padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .72rem; line-height: 1.55; color: #334155; overflow-x: auto;
+  }
+  .diff-box.open { display: block; }
+  .diff-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .diff-k { font-weight: 700; color: #0f172a; min-width: 118px; }
+  .diff-old { color: #b91c1c; text-decoration: line-through; background: #fee2e2; padding: 0 4px; border-radius: 4px; }
+  .diff-new { color: #15803d; background: #dcfce7; padding: 0 4px; border-radius: 4px; }
+
+  /* Compact mode (simulasi di dalam modal Review) */
+  body.compact .wrap { max-width: 620px; }
+  body.compact .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.compact .stepper { display: none; }
+
+  .foot-note {
+    margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border);
+    font-size: .74rem; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .mock-bar, .tabs, .diff-toggle { display: none !important; }
+    .dialog { border: none; box-shadow: none; }
+    .diff-box { display: block !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mock-bar">
+    <span>🧪 <b>MOCKUP REVIEW</b> — Contoh tampilan Audit Konten untuk <b>1 konten</b> (data simulasi dari tab <code>log_aktivitas</code>)</span>
+    <div class="mock-actions">
+      <button class="btn btn-dark active" id="btnFull" onclick="setMode('full')">Tampilan Penuh</button>
+      <button class="btn btn-dark" id="btnCompact" onclick="setMode('compact')">Simulasi di Modal Review</button>
+      <button class="btn btn-dark" onclick="window.print()">🖨️ Cetak / PDF</button>
+    </div>
+  </div>
+
+  <div class="dialog">
+    <div class="dialog-head">
+      <div>
+        <div class="kicker">🛡️ Audit Konten · K-JPR-2026-12-004</div>
+        <h1>Harbolnas 12.12: Obat Bukan Barang Diskon</h1>
+        <div class="meta">
+          <span>ID: <code>9f4b2c1a-78e1-4d03-b910-8a7e5c2d1104</code></span>
+          <span>·</span>
+          <span>Format: <b>Carousel</b></span>
+          <span>·</span>
+          <span>Platform: <b>Instagram, Facebook, TikTok</b></span>
+          <span class="status-pill">✅ Sudah Tayang</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn btn-teal" href="https://drive.google.com/drive/folders/18YvgkPbBfLa_XcEKiSJ7fEb" target="_blank" rel="noopener">📂 Buka Folder Drive ↗</a>
+        <button class="btn" onclick="toggleAllDiff()">↕️ Buka/Tutup Semua Diff</button>
+      </div>
+    </div>
+
+    <div class="dialog-body">
+      <!-- Ringkasan audit -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="lbl">Diajukan oleh</div>
+          <div class="val">yellowcrow91@gmail.com</div>
+          <div class="sub">Kontributor · 12 Des 2026, 18.44 WIT</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">Direview oleh</div>
+          <div class="val">marcomartinomarch2005@gmail.com</div>
+          <div class="sub">Admin/Owner · 1× revisi, 1× setuju</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">File Diunggah</div>
+          <div class="val">8 file (4,2 MB)</div>
+          <div class="sub">7 di 01_KONTEN · 1 di 02_NARASI_LAPORAN</div>
+        </div>
+        <div class="kpi">
+          <div class="lbl">Total Log Aktivitas</div>
+          <div class="val">7 peristiwa</div>
+          <div class="sub">Siklus total: 1 hari 13 jam</div>
+        </div>
+      </div>
+
+      <!-- Baris review cepat -->
+      <div class="review-summary">
+        <div>
+          <b>Alur selesai bersih.</b> Semua perubahan status, upload file, catatan revisi, dan link publikasi tercatat otomatis di Google Sheets tab <code>log_aktivitas</code>.
+        </div>
+        <div class="links">
+          <a class="btn btn-teal" href="#tl-review-1">Lihat Catatan Revisi</a>
+          <a class="btn" href="#tl-approve">Lihat Persetujuan</a>
+        </div>
+      </div>
+
+      <!-- Stepper perjalanan status -->
+      <div class="stepper" aria-label="Alur status konten">
+        <div class="step">
+          <div class="step-dot">1</div>
+          <div class="step-lbl"><b>Diajukan</b><span>12 Des, 18.44</span></div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step warn">
+          <div class="step-dot">2</div>
+          <div class="step-lbl"><b>Perlu Revisi</b><span>12 Des, 19.10</span></div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step">
+          <div class="step-dot">3</div>
+          <div class="step-lbl"><b>Diajukan Ulang</b><span>12 Des, 19.38</span></div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step">
+          <div class="step-dot">4</div>
+          <div class="step-lbl"><b>Desain Selesai</b><span>12 Des, 19.52</span></div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step">
+          <div class="step-dot">5</div>
+          <div class="step-lbl"><b>Terjadwal</b><span>13 Des, 08.15</span></div>
+          <div class="step-line"></div>
+        </div>
+        <div class="step done">
+          <div class="step-dot">✓</div>
+          <div class="step-lbl"><b>Sudah Tayang</b><span>14 Des, 08.00</span></div>
+        </div>
+      </div>
+
+      <!-- Timeline Header & Filters -->
+      <div class="section-head">
+        <h2>Kronologi Aktivitas (terbaru di bawah)</h2>
+        <div class="tabs">
+          <button class="tab active" onclick="filterTL('all', this)">Semua (7)</button>
+          <button class="tab" onclick="filterTL('review', this)">Review (3)</button>
+          <button class="tab" onclick="filterTL('file', this)">Upload File (2)</button>
+          <button class="tab" onclick="filterTL('ubah', this)">Perubahan (2)</button>
+        </div>
+      </div>
+
+      <div class="timeline" id="timeline">
+        <!-- 1. Tambah / Ajukan -->
+        <div class="tl-item" data-cat="ubah">
+          <div class="tl-dot tambah">📥</div>
+          <div class="tl-card">
+            <div class="tl-top">
+              <div class="tl-title">Pengajuan konten baru <span class="status-pill sub">tambah</span></div>
+              <div class="tl-time">12 Des 2026 · 18.44 WIT</div>
+            </div>
+            <div class="tl-actor">Oleh <b>yellowcrow91@gmail.com</b> <span class="tl-role kontrib">Kontributor</span></div>
+            <button class="diff-toggle" onclick="toggleDiff(this)">▸ Lihat detail isian awal</button>
+            <div class="diff-box">
+              <div class="diff-row"><span class="diff-k">judul</span><span>K JPR 2026 12 004 isometrik slide01</span></div>
+              <div class="diff-row"><span class="diff-k">tanggal</span><span>(kosong — opsional)</span></div>
+              <div class="diff-row"><span class="diff-k">format</span><span>(kosong — belum ditentukan)</span></div>
+              <div class="diff-row"><span class="diff-k">status</span><span class="diff-new">Diajukan</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Upload file -->
+        <div class="tl-item" data-cat="file">
+          <div class="tl-dot file">📎</div>
+          <div class="tl-card">
+            <div class="tl-top">
+              <div class="tl-title">Mengunggah 7 file ke Google Drive <span class="status-pill file">unggah file</span></div>
+              <div class="tl-time">12 Des 2026 · 18.59 WIT</div>
+            </div>
+            <div class="tl-actor">Oleh <b>yellowcrow91@gmail.com</b> <span class="tl-role kontrib">Kontributor</span> · folder otomatis <code>06_PENGAJUAN_KONTRIBUTOR</code></div>
+            <div class="tl-files">
+              <span class="file-chip">🖼️ 01_KONTEN/slide01.png <small>557 KB</small></span>
+              <span class="file-chip">🖼️ 01_KONTEN/slide02.png <small>585 KB</small></span>
+              <span class="file-chip">🖼️ 01_KONTEN/slide03.png <small>631 KB</small></span>
+              <span class="file-chip">🖼️ 01_KONTEN/slide04.png <small>622 KB</small></span>
+              <span class="file-chip">🖼️ 01_KONTEN/slide05.png <small>676 KB</small></span>
+              <span class="file-chip">🖼️ 01_KONTEN/slide06.png <small>576 KB</small></span>
+              <span class="file-chip">📄 02_NARASI_LAPORAN/caption_harbolnas.txt <small>3 KB</small></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Review 1: Minta revisi -->
+        <div class="tl-item" id="tl-review-1" data-cat="review">
+          <div class="tl-dot revisi">🔁</div>
+          <div class="tl-card highlight-rev">
+            <div class="tl-top">
+              <div class="tl-title">Review #1 — Meminta revisi <span class="status-pill rev">Perlu revisi</span></div>
+              <div class="tl-time">12 Des 2026 · 19.10 WIT</div>
+            </div>
+            <div class="tl-actor">Direview oleh <b>marcomartinomarch2005@gmail.com</b> <span class="tl-role owner">Admin / Owner</span> · notifikasi terkirim ke Telegram pengaju</div>
+            <div class="tl-note"><b>✍️ Catatan revisi:</b> Slide 4 kalimat terlalu panjang untuk dibaca di HP. Mohon dipersingkat maksimal 2 baris dan tambahkan nomor HALOBPOM 1500533 di slide terakhir.</div>
+            <button class="diff-toggle" onclick="toggleDiff(this)">▸ Lihat perubahan field</button>
+            <div class="diff-box">
+              <div class="diff-row"><span class="diff-k">status</span><span class="diff-old">Diajukan</span> → <span class="diff-new">Perlu revisi</span></div>
+              <div class="diff-row"><span class="diff-k">catatan_review</span><span class="diff-old">(kosong)</span> → <span class="diff-new">"Slide 4 kalimat terlalu panjang..."</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Upload revisi + Ajukan ulang -->
+        <div class="tl-item" data-cat="file">
+          <div class="tl-dot file">📎</div>
+          <div class="tl-card">
+            <div class="tl-top">
+              <div class="tl-title">Upload revisi &amp; ajukan ulang <span class="status-pill file">unggah file</span> <span class="status-pill sub">Diajukan</span></div>
+              <div class="tl-time">12 Des 2026 · 19.38 WIT</div>
+            </div>
+            <div class="tl-actor">Oleh <b>yellowcrow91@gmail.com</b> <span class="tl-role kontrib">Kontributor</span></div>
+            <div class="tl-files">
+              <span class="file-chip">🖼️ 01_KONTEN/slide04_rev2.png <small>592 KB</small></span>
+            </div>
+            <button class="diff-toggle" onclick="toggleDiff(this)">▸ Lihat perubahan field</button>
+            <div class="diff-box">
+              <div class="diff-row"><span class="diff-k">status</span><span class="diff-old">Perlu revisi</span> → <span class="diff-new">Diajukan</span></div>
+              <div class="diff-row"><span class="diff-k">catatan</span><span class="diff-old">(kosong)</span> → <span class="diff-new">"Slide 4 sudah dipersingkat, HALOBPOM sudah masuk."</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Review 2: Disetujui -->
+        <div class="tl-item" id="tl-approve" data-cat="review">
+          <div class="tl-dot setuju">✅</div>
+          <div class="tl-card highlight-ok">
+            <div class="tl-top">
+              <div class="tl-title">Review #2 — Pengajuan disetujui <span class="status-pill ok">Desain selesai</span></div>
+              <div class="tl-time">12 Des 2026 · 19.52 WIT</div>
+            </div>
+            <div class="tl-actor">Direview oleh <b>marcomartinomarch2005@gmail.com</b> <span class="tl-role owner">Admin / Owner</span> · melengkapi metadata konten</div>
+            <button class="diff-toggle" onclick="toggleDiff(this)">▸ Lihat perubahan field</button>
+            <div class="diff-box open">
+              <div class="diff-row"><span class="diff-k">judul</span><span class="diff-old">K JPR 2026 12 004 isometrik slide01</span> → <span class="diff-new">Harbolnas 12.12: Obat Bukan Barang Diskon</span></div>
+              <div class="diff-row"><span class="diff-k">tanggal</span><span class="diff-old">(kosong)</span> → <span class="diff-new">2026-12-14</span></div>
+              <div class="diff-row"><span class="diff-k">format</span><span class="diff-old">(kosong)</span> → <span class="diff-new">Carousel</span></div>
+              <div class="diff-row"><span class="diff-k">platform</span><span class="diff-old">(kosong)</span> → <span class="diff-new">Instagram, Facebook, TikTok</span></div>
+              <div class="diff-row"><span class="diff-k">status</span><span class="diff-old">Diajukan</span> → <span class="diff-new">Desain selesai</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Terjadwal -->
+        <div class="tl-item" data-cat="review">
+          <div class="tl-dot setuju">📅</div>
+          <div class="tl-card">
+            <div class="tl-top">
+              <div class="tl-title">Dijadwalkan di Repliz <span class="status-pill ok">Terjadwal</span></div>
+              <div class="tl-time">13 Des 2026 · 08.15 WIT</div>
+            </div>
+            <div class="tl-actor">Oleh <b>marcomartinomarch2005@gmail.com</b> <span class="tl-role owner">Admin / Owner</span></div>
+            <button class="diff-toggle" onclick="toggleDiff(this)">▸ Lihat perubahan field</button>
+            <div class="diff-box">
+              <div class="diff-row"><span class="diff-k">status</span><span class="diff-old">Desain selesai</span> → <span class="diff-new">Terjadwal</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. Tayang -->
+        <div class="tl-item" data-cat="ubah">
+          <div class="tl-dot tayang">🚀</div>
+          <div class="tl-card">
+            <div class="tl-top">
+              <div class="tl-title">Status dinaikkan ke Sudah Tayang <span class="status-pill">Posted</span></div>
+              <div class="tl-time">14 Des 2026 · 08.05 WIT</div>
+            </div>
+            <div class="tl-actor">Oleh <b>marcomartinomarch2005@gmail.com</b> <span class="tl-role owner">Admin / Owner</span></div>
+            <button class="diff-toggle" onclick="toggleDiff(this)">▸ Lihat perubahan field</button>
+            <div class="diff-box">
+              <div class="diff-row"><span class="diff-k">status</span><span class="diff-old">Terjadwal</span> → <span class="diff-new">Posted</span></div>
+              <div class="diff-row"><span class="diff-k">link_publikasi</span><span class="diff-new">Instagram: https://www.instagram.com/p/Dg03JWvk3Dq/ ...</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot-note">
+        <span>Sumber data: Google Sheets tab <code>log_aktivitas</code> (hanya-tambah, tidak diubah oleh dashboard).</span>
+        <span>Akses: Admin · Editor · Viewer (disembunyikan dari Kontributor).</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function setMode(mode) {
+  document.body.classList.toggle('compact', mode === 'compact');
+  document.getElementById('btnFull').classList.toggle('active', mode === 'full');
+  document.getElementById('btnCompact').classList.toggle('active', mode === 'compact');
+}
+function filterTL(cat, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tl-item').forEach(el => {
+    el.classList.toggle('hidden', cat !== 'all' && el.dataset.cat !== cat);
+  });
+}
+function toggleDiff(btn) {
+  const box = btn.nextElementSibling;
+  const open = box.classList.toggle('open');
+  btn.textContent = (open ? '▾ Sembunyikan ' : '▸ Lihat ') + btn.textContent.replace(/^[▸▾]\s*(Lihat|Sembunyikan)\s*/, '');
+}
+let allOpen = false;
+function toggleAllDiff() {
+  allOpen = !allOpen;
+  document.querySelectorAll('.diff-box').forEach(b => b.classList.toggle('open', allOpen));
+  document.querySelectorAll('.diff-toggle').forEach(btn => {
+    btn.textContent = (allOpen ? '▾ Sembunyikan ' : '▸ Lihat ') + btn.textContent.replace(/^[▸▾]\s*(Lihat|Sembunyikan)\s*/, '');
+  });
+}
+</script>
+</body>
+</html>

@@ -342,6 +342,84 @@
     .modal.readonly .upload-box { display: none; }
     body.role-viewer .no-viewer { display: none !important; }
     .modal.readonly input, .modal.readonly select, .modal.readonly textarea { background: #f9fafb; pointer-events: none; }
+    /* ── AUDIT KONTEN ── */
+    .au-overlay { display: none; position: fixed; inset: 0; z-index: 950; background: rgba(15,23,42,.48); overflow-y: auto; padding: 24px 14px; }
+    .au-overlay.active { display: block; }
+    .au-dialog { max-width: 920px; margin: 0 auto; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 50px rgba(15,23,42,.18); overflow: hidden; }
+    .au-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--border); background: #fafbff; flex-wrap: wrap; }
+    .au-kicker { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); margin-bottom: 3px; }
+    .au-head h2 { font-size: 1.12rem; font-weight: 700; line-height: 1.3; margin: 0; }
+    .au-meta { font-size: .77rem; color: var(--muted); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .au-body { padding: 20px 22px; }
+    .au-kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 16px; }
+    @media (max-width: 720px) { .au-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+    .au-kpi { border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; background: #fbfcfe; }
+    .au-kpi .l { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .au-kpi .v { font-size: .85rem; font-weight: 700; margin-top: 3px; word-break: break-word; color: var(--text); }
+    .au-kpi .s { font-size: .71rem; color: var(--muted); margin-top: 2px; }
+    .au-stepper { display: flex; align-items: center; gap: 0; margin: 14px 0 20px; overflow-x: auto; padding-bottom: 4px; }
+    .au-step { display: flex; align-items: center; flex: 1; min-width: 104px; }
+    .au-step:last-child { flex: 0 0 auto; min-width: auto; }
+    .au-sdot { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; background: var(--accent); color: #fff; font-size: .68rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .au-step.warn .au-sdot { background: #ea580c; }
+    .au-step.done .au-sdot { background: #16a34a; }
+    .au-slbl { margin: 0 9px 0 6px; }
+    .au-slbl b { display: block; font-size: .73rem; line-height: 1.2; }
+    .au-slbl span { display: block; font-size: .66rem; color: var(--muted); white-space: nowrap; }
+    .au-sline { flex: 1; height: 2px; background: #cbd5e1; margin-right: 9px; min-width: 12px; }
+    .au-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .au-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .au-tab { padding: 5px 11px; border-radius: 999px; font-size: .74rem; font-weight: 600; border: 1px solid var(--border); background: #fff; color: var(--muted); cursor: pointer; font-family: inherit; }
+    .au-tab.active { background: var(--accent-lt); border-color: #93c5fd; color: var(--accent); }
+    .au-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .au-filters input, .au-filters select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: .8rem; font-family: inherit; background: #fff; color: var(--text); }
+    .au-filters input { flex: 1; min-width: 180px; }
+    .au-tl { position: relative; padding-left: 28px; }
+    .au-tl::before { content: ""; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--border); }
+    .au-item { position: relative; margin-bottom: 12px; }
+    .au-item:last-child { margin-bottom: 0; }
+    .au-dot { position: absolute; left: -28px; top: 12px; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: .66rem; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border); background: #e2e8f0; }
+    .au-dot.tambah { background: #ccfbf1; color: #0f766e; }
+    .au-dot.file   { background: #ede9fe; color: #6d28d9; }
+    .au-dot.revisi { background: #ffedd5; color: #c2410c; }
+    .au-dot.setuju { background: #dbeafe; color: #1d4ed8; }
+    .au-dot.tayang { background: #dcfce7; color: #15803d; }
+    .au-dot.hapus  { background: #fee2e2; color: #b91c1c; }
+    .au-card { border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; background: #fff; }
+    .au-card.hrev { background: #fffaf5; border-color: #fed7aa; }
+    .au-card.hok  { background: #f8fbff; border-color: #bfdbfe; }
+    .au-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .au-ttl { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: .83rem; font-weight: 700; }
+    .au-time { font-size: .73rem; color: var(--muted); white-space: nowrap; }
+    .au-actor { font-size: .76rem; color: var(--muted); margin-top: 3px; }
+    .au-actor b { color: var(--text); font-weight: 600; }
+    .au-role { font-size: .65rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; margin-left: 4px; background: #f1f5f9; color: #475569; text-transform: uppercase; letter-spacing: .03em; }
+    .au-role.admin, .au-role.editor { background: #dbeafe; color: #1e40af; }
+    .au-role.kontributor { background: #ccfbf1; color: #115e59; }
+    .au-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+    .au-pill.rev { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .au-pill.sub { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+    .au-pill.ok  { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .au-pill.file { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+    .au-pill.del { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .au-note { margin-top: 7px; padding: 7px 10px; border-radius: 8px; font-size: .78rem; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; white-space: pre-wrap; }
+    .au-diff-btn { margin-top: 7px; background: none; border: none; color: var(--accent); font-size: .73rem; font-weight: 600; cursor: pointer; padding: 0; font-family: inherit; }
+    .au-diff-btn:hover { text-decoration: underline; }
+    .au-diff { display: none; margin-top: 7px; border-radius: 8px; background: #f8fafc; border: 1px solid var(--border); padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .71rem; line-height: 1.55; color: #334155; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+    .au-diff.open { display: block; }
+    .au-drow { display: flex; gap: 6px; flex-wrap: wrap; }
+    .au-dk { font-weight: 700; color: #0f172a; min-width: 112px; }
+    .au-do { color: #b91c1c; text-decoration: line-through; background: #fee2e2; padding: 0 4px; border-radius: 4px; }
+    .au-dn { color: #15803d; background: #dcfce7; padding: 0 4px; border-radius: 4px; }
+    .au-empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: .86rem; }
+    .au-foot { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: .73rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    @media print {
+      body.printing-audit > *:not(#auditOverlay) { display: none !important; }
+      body.printing-audit #auditOverlay { position: static; background: #fff; padding: 0; overflow: visible; }
+      body.printing-audit .au-dialog { border: none; box-shadow: none; max-width: none; }
+      body.printing-audit .au-noprint, body.printing-audit .au-diff-btn, body.printing-audit .au-tabs, body.printing-audit .au-filters { display: none !important; }
+      body.printing-audit .au-diff { display: block !important; }
+    }
     /* ── LAPORAN KINERJA ── */
     .rp-overlay { display: none; position: fixed; inset: 0; z-index: 900; background: #e9ecf2; overflow-y: auto; }
     .rp-overlay.active { display: block; }
@@ -779,6 +857,7 @@
       <div class="sync-dot loading" id="syncDot"></div>
       <span id="syncLabel">Menghubungkan…</span>
     </div>
+    <button class="btn-tg only-penuh" id="btnAudit" onclick="openAuditGlobal()" title="Lihat seluruh riwayat audit & aktivitas konten">🛡️ Audit</button>
     <button class="btn-tg" id="btnUsers" onclick="openUsersModal()" title="Tambah, ubah peran, atau hapus pengguna dashboard">👥 Pengguna</button>
     <button class="btn-tg" id="btnTg" onclick="openTgModal()" title="Terima notifikasi status konten lewat Telegram">🔔 Hubungkan Telegram</button>
     <span id="userEmailLabel" style="font-size:.75rem; color:var(--muted);"></span>
@@ -1050,10 +1129,16 @@
     <div class="form-actions">
       <button class="btn btn-primary" id="btnSave" onclick="saveContent()">Simpan</button>
       <button class="btn btn-ghost" onclick="closeModal()">Batal</button>
+      <button class="btn btn-ghost only-penuh" id="btnAuditItem" style="display:none" onclick="openAuditForCurrent()">🛡️ Riwayat Audit</button>
       <div class="spacer"></div>
       <button class="btn btn-danger" id="btnDelete" style="display:none" onclick="deleteContent()">Hapus</button>
     </div>
   </div>
+</div>
+
+<!-- MODAL AUDIT KONTEN (per konten & global; khusus Admin/Editor/Viewer) -->
+<div class="au-overlay" id="auditOverlay" onclick="if(event.target===this)closeAudit()">
+  <div class="au-dialog" id="auditDialog"></div>
 </div>
 
 <!-- MODAL GESER JADWAL -->
@@ -1317,6 +1402,8 @@ function applyRole() {
   tg.classList.toggle('linked', !!ME.telegram);
   tg.textContent = ME.telegram ? '🔔 Telegram tertaut' : '🔔 Hubungkan Telegram';
   document.getElementById('btnUsers').classList.toggle('show', !!ME.admin);
+  const btnAu = document.getElementById('btnAudit');
+  if (btnAu) btnAu.classList.toggle('show', !k);
   renderBanner();
 }
 
@@ -1747,6 +1834,8 @@ function openAddModal(date = '') {
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'none';
+  const btnAuI = document.getElementById('btnAuditItem');
+  if (btnAuI) btnAuI.style.display = 'none';
   if (isKontrib()) {
     document.getElementById('modalTitle').textContent = 'Ajukan Konten';
     document.getElementById('inputStatus').value      = ST_DIAJUKAN;
@@ -1859,6 +1948,8 @@ function openEditModal(recId) {
   document.getElementById('btnSave').textContent     = 'Simpan';
   document.getElementById('btnSave').disabled        = false;
   document.getElementById('btnDelete').style.display = 'inline-flex';
+  const btnAuI = document.getElementById('btnAuditItem');
+  if (btnAuI) btnAuI.style.display = isKontrib() ? 'none' : 'inline-flex';
   setupModalRole(d);
   document.getElementById('modalOverlay').classList.add('active');
 }
@@ -3075,6 +3166,233 @@ function stRenderDetail(groups) {
   if (!g.kode && !isKontrib()) h += `<div class="st-meta" style="margin-top:10px">Postingan ini belum terhubung ke kalender. Isi kolom <code>kode_manual</code> di tab <code>statistik</code> (Sheets) dengan kode K-JPR-nya bila perlu.</div>`;
   el.innerHTML = h;
   bindTips(el);
+}
+
+// ── AUDIT KONTEN (per konten & global; khusus Admin/Editor/Viewer) ──
+let AU_STATE = { mode: 'global', recId: '', logs: [], roles: {}, total: 0, tab: 'all', q: '', aksi: 'all', email: 'all', allOpen: false };
+const AU_ROLE_LBL = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer', kontributor: 'Kontributor' };
+
+function auRoleBadge(email) {
+  const r = AU_STATE.roles[String(email || '').toLowerCase()] || '';
+  return r ? `<span class="au-role ${r}">${AU_ROLE_LBL[r] || r}</span>` : '';
+}
+function auParseLines(txt) {
+  return String(txt || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
+    const m = line.match(/^([a-z_]+):\s*"(.*)"\s*→\s*"(.*)"$/s);
+    if (m) return { k: m[1], oldV: m[2], newV: m[3], isDiff: true };
+    const m2 = line.match(/^([a-z_]+):\s*(.*)$/s);
+    if (m2) return { k: m2[1], val: m2[2], isDiff: false };
+    return { raw: line };
+  });
+}
+function auFindField(parsed, key) {
+  return parsed.find(p => p.k === key) || null;
+}
+function auClassify(l) {
+  const a = String(l.aksi || '').toLowerCase();
+  if (a === 'unggah file') return { cat: 'file', dot: 'file', icon: '📎', pill: 'file', pillTxt: 'unggah file', title: 'Unggah file ke Google Drive' };
+  if (a === 'hapus') return { cat: 'ubah', dot: 'hapus', icon: '🗑️', pill: 'del', pillTxt: 'hapus', title: 'Konten dihapus' };
+  if (a.includes('pengguna') || a === 'ubah peran') return { cat: 'ubah', dot: 'setuju', icon: '👥', pill: 'ok', pillTxt: a, title: a.charAt(0).toUpperCase() + a.slice(1) };
+  if (a === 'tambah') return { cat: 'ubah', dot: 'tambah', icon: '📥', pill: 'sub', pillTxt: 'tambah', title: 'Pengajuan / pembuatan konten' };
+  const parsed = auParseLines(l.perubahan);
+  const st = auFindField(parsed, 'status');
+  if (st && st.isDiff) {
+    if (st.newV === ST_REVISI) return { cat: 'review', dot: 'revisi', icon: '🔁', pill: 'rev', pillTxt: 'Perlu revisi', title: 'Review — Meminta revisi', hcls: 'hrev' };
+    if (st.oldV === ST_REVISI && st.newV === ST_DIAJUKAN) return { cat: 'review', dot: 'tambah', icon: '📤', pill: 'sub', pillTxt: 'Diajukan ulang', title: 'Revisi diajukan ulang' };
+    if (st.oldV === ST_DIAJUKAN && st.newV !== ST_DIAJUKAN) return { cat: 'review', dot: 'setuju', icon: '✅', pill: 'ok', pillTxt: statusLabel(st.newV), title: 'Review — Pengajuan disetujui', hcls: 'hok' };
+    if (st.newV === 'Posted') return { cat: 'ubah', dot: 'tayang', icon: '🚀', pill: 'ok', pillTxt: 'Sudah tayang', title: 'Status dinaikkan ke Sudah Tayang' };
+    if (st.newV === 'Terjadwal') return { cat: 'review', dot: 'setuju', icon: '📅', pill: 'ok', pillTxt: 'Terjadwal', title: 'Dijadwalkan tayang' };
+    return { cat: 'ubah', dot: 'setuju', icon: '✏️', pill: 'ok', pillTxt: statusLabel(st.newV), title: 'Perubahan status & data' };
+  }
+  return { cat: 'ubah', dot: 'setuju', icon: '✏️', pill: '', pillTxt: a || 'ubah', title: 'Perubahan data konten' };
+}
+function auFmtTime(w) {
+  return w ? esc(fmtAuditTime(w)) + ' WIT' : '–';
+}
+function auOpenLoading(title) {
+  const ov = document.getElementById('auditOverlay');
+  const dl = document.getElementById('auditDialog');
+  ov.classList.add('active');
+  dl.innerHTML = `<div class="au-head"><div><div class="au-kicker">🛡️ Audit Konten</div><h2>${esc(title)}</h2></div><button class="btn au-noprint" onclick="closeAudit()">✕ Tutup</button></div><div class="au-body"><div class="au-empty">⏳ Memuat log aktivitas dari Google Sheets…</div></div>`;
+}
+async function openAuditGlobal() {
+  if (isKontrib()) return;
+  AU_STATE = { mode: 'global', recId: '', logs: [], roles: {}, total: 0, tab: 'all', q: '', aksi: 'all', email: 'all', allOpen: false };
+  auOpenLoading('Seluruh Log Aktivitas');
+  try {
+    const res = await atFetch('?action=audit');
+    AU_STATE.logs = res.logs || []; AU_STATE.roles = res.roles || {}; AU_STATE.total = res.total || AU_STATE.logs.length;
+    renderAuditDialog();
+  } catch (e) {
+    document.getElementById('auditDialog').querySelector('.au-body').innerHTML = `<div class="au-empty" style="color:#b91c1c">Gagal memuat audit log: ${esc(e.message)}</div>`;
+  }
+}
+function openAuditForCurrent() {
+  if (editingRecId) openAuditFor(editingRecId);
+}
+async function openAuditFor(recId) {
+  if (isKontrib() || !recId) return;
+  const row = allData.find(r => r.recId === recId);
+  AU_STATE = { mode: 'item', recId, logs: [], roles: {}, total: 0, tab: 'all', q: '', aksi: 'all', email: 'all', allOpen: false };
+  auOpenLoading(row ? row.judul : 'Riwayat Audit Konten');
+  try {
+    const res = await atFetch('?action=audit&id=' + encodeURIComponent(recId));
+    AU_STATE.logs = res.logs || []; AU_STATE.roles = res.roles || {}; AU_STATE.total = res.total || AU_STATE.logs.length;
+    renderAuditDialog();
+  } catch (e) {
+    document.getElementById('auditDialog').querySelector('.au-body').innerHTML = `<div class="au-empty" style="color:#b91c1c">Gagal memuat audit log: ${esc(e.message)}</div>`;
+  }
+}
+function closeAudit() {
+  document.getElementById('auditOverlay').classList.remove('active');
+}
+function printAudit() {
+  document.body.classList.add('printing-audit');
+  window.print();
+  setTimeout(() => document.body.classList.remove('printing-audit'), 400);
+}
+function auSetTab(tab) { AU_STATE.tab = tab; renderAuditDialog(); }
+function auToggleDiff(btn) {
+  const box = btn.nextElementSibling;
+  const open = box.classList.toggle('open');
+  btn.textContent = (open ? '▾ Sembunyikan detail' : '▸ Lihat detail');
+}
+function auToggleAllDiff() {
+  AU_STATE.allOpen = !AU_STATE.allOpen;
+  document.querySelectorAll('#auditDialog .au-diff').forEach(b => b.classList.toggle('open', AU_STATE.allOpen));
+  document.querySelectorAll('#auditDialog .au-diff-btn').forEach(btn => btn.textContent = AU_STATE.allOpen ? '▾ Sembunyikan detail' : '▸ Lihat detail');
+}
+function auRenderDiffHtml(perubahan, isFile) {
+  if (!perubahan) return '';
+  if (isFile) return `<div style="margin-top:6px"><span class="au-pill file">${esc(perubahan)}</span></div>`;
+  const lines = auParseLines(perubahan);
+  if (!lines.length) return '';
+  const inner = lines.map(p => {
+    if (p.isDiff) return `<div class="au-drow"><span class="au-dk">${esc(p.k)}</span><span class="au-do">${esc(p.oldV || '(kosong)')}</span> → <span class="au-dn">${esc(p.newV || '(kosong)')}</span></div>`;
+    if (p.k) return `<div class="au-drow"><span class="au-dk">${esc(p.k)}</span><span>${esc(p.val)}</span></div>`;
+    return `<div>${esc(p.raw)}</div>`;
+  }).join('');
+  return `<button class="au-diff-btn" type="button" onclick="auToggleDiff(this)">${AU_STATE.allOpen ? '▾ Sembunyikan detail' : '▸ Lihat detail'}</button>` +
+    `<div class="au-diff${AU_STATE.allOpen ? ' open' : ''}">${inner}</div>`;
+}
+function renderAuditDialog() {
+  const dl = document.getElementById('auditDialog');
+  const logs = AU_STATE.logs || [];
+  if (AU_STATE.mode === 'item') {
+    const row = allData.find(r => r.recId === AU_STATE.recId);
+    const title = row ? row.judul : (logs[logs.length - 1] && logs[logs.length - 1].judul) || 'Konten';
+    const kode = row ? kodeOf(row) : '';
+    const drive = row && isHttp(row.drive_folder) ? row.drive_folder : '';
+    const creator = (row && row.dibuat_oleh) || (logs.find(l => l.aksi === 'tambah') || {}).email || '–';
+    const creatorTime = (row && row.dibuat_pada) || (logs.find(l => l.aksi === 'tambah') || {}).waktu || '';
+    const reviewLogs = logs.filter(l => auClassify(l).cat === 'review');
+    const reviewers = [...new Set(reviewLogs.map(l => l.email).filter(Boolean))];
+    const fileLogs = logs.filter(l => String(l.aksi).toLowerCase() === 'unggah file');
+    const ubahLogs = logs.filter(l => auClassify(l).cat === 'ubah');
+
+    // Stepper perjalanan status dari log
+    const steps = [];
+    logs.forEach(l => {
+      const p = auParseLines(l.perubahan);
+      const st = auFindField(p, 'status');
+      if (l.aksi === 'tambah') steps.push({ lbl: statusLabel(st ? (st.isDiff ? st.newV : st.val) : (row ? row.status : 'Draft')), time: fmtAuditTime(l.waktu), cls: '' });
+      else if (st && st.isDiff) steps.push({ lbl: statusLabel(st.newV), time: fmtAuditTime(l.waktu), cls: st.newV === ST_REVISI ? 'warn' : st.newV === 'Posted' ? 'done' : '' });
+    });
+    const stepperHtml = steps.length > 1 ? `<div class="au-stepper">` + steps.map((s, idx) =>
+      `<div class="au-step ${s.cls}"><div class="au-sdot">${s.cls === 'done' ? '✓' : idx + 1}</div><div class="au-slbl"><b>${esc(s.lbl)}</b><span>${esc(s.time)}</span></div>${idx < steps.length - 1 ? '<div class="au-sline"></div>' : ''}</div>`
+    ).join('') + `</div>` : '';
+
+    const shown = AU_STATE.tab === 'all' ? logs : logs.filter(l => auClassify(l).cat === AU_STATE.tab);
+    const tlHtml = shown.length ? `<div class="au-tl">` + shown.map(l => {
+      const c = auClassify(l);
+      const parsed = auParseLines(l.perubahan);
+      const note = auFindField(parsed, 'catatan_review');
+      const noteTxt = note ? (note.isDiff ? note.newV : note.val) : '';
+      return `<div class="au-item"><div class="au-dot ${c.dot}">${c.icon}</div><div class="au-card ${c.hcls || ''}">` +
+        `<div class="au-top"><div class="au-ttl">${esc(c.title)} <span class="au-pill ${c.pill}">${esc(c.pillTxt)}</span></div><div class="au-time">${auFmtTime(l.waktu)}</div></div>` +
+        `<div class="au-actor">Oleh <b>${esc(l.email || '(tanpa email)')}</b>${auRoleBadge(l.email)}</div>` +
+        (noteTxt ? `<div class="au-note"><b>✍️ Catatan review:</b> ${esc(noteTxt)}</div>` : '') +
+        auRenderDiffHtml(l.perubahan, c.cat === 'file') +
+        `</div></div>`;
+    }).join('') + `</div>` : `<div class="au-empty">Belum ada log aktivitas tercatat untuk konten ini${AU_STATE.tab !== 'all' ? ' pada filter ini' : ''}.<br><span style="font-size:.76rem">Catatan: log aktivitas mulai direkam sejak 12 Des 2026.</span></div>`;
+
+    dl.innerHTML = `<div class="au-head"><div><div class="au-kicker">🛡️ Audit Konten${kode ? ' · ' + esc(kode) : ''}</div><h2>${esc(title)}</h2>` +
+      `<div class="au-meta"><span>ID: <code>${esc(AU_STATE.recId.slice(0, 13))}…</code></span>` +
+      (row && row.format ? `<span>· Format: <b>${esc(row.format)}</b></span>` : '') +
+      (row && row.platform ? `<span>· Platform: <b>${esc(row.platform)}</b></span>` : '') +
+      (row ? `<span class="au-pill ok">${esc(statusLabel(row.status))}</span>` : '') + `</div></div>` +
+      `<div style="display:flex;gap:8px;flex-wrap:wrap" class="au-noprint">` +
+      `<button class="btn btn-ghost btn-sm" onclick="openAuditGlobal()">← Semua Log</button>` +
+      (drive ? `<a class="btn btn-ghost btn-sm" href="${esc(drive)}" target="_blank" rel="noopener">📂 Drive ↗</a>` : '') +
+      `<button class="btn btn-ghost btn-sm" onclick="auToggleAllDiff()">↕️ Diff</button>` +
+      `<button class="btn btn-ghost btn-sm" onclick="printAudit()">🖨️ Cetak</button>` +
+      `<button class="btn btn-ghost btn-sm" onclick="closeAudit()">✕</button></div></div>` +
+      `<div class="au-body"><div class="au-kpis">` +
+      `<div class="au-kpi"><div class="l">Diajukan / dibuat oleh</div><div class="v">${esc(creator)}</div><div class="s">${creatorTime ? esc(fmtAuditTime(creatorTime)) + ' WIT' : '–'}</div></div>` +
+      `<div class="au-kpi"><div class="l">Direview oleh</div><div class="v">${reviewers.length ? esc(reviewers.join(', ')) : 'Belum direview'}</div><div class="s">${reviewLogs.length ? reviewLogs.length + ' aktivitas review' : '–'}</div></div>` +
+      `<div class="au-kpi"><div class="l">File diunggah</div><div class="v">${fileLogs.length} file</div><div class="s">${drive ? 'Tersedia di Drive' : 'Belum ada link Drive'}</div></div>` +
+      `<div class="au-kpi"><div class="l">Total log aktivitas</div><div class="v">${logs.length} peristiwa</div><div class="s">Kronologis dari awal</div></div></div>` +
+      stepperHtml +
+      `<div class="au-bar"><b style="font-size:.86rem">Kronologi Aktivitas</b><div class="au-tabs">` +
+      [['all', `Semua (${logs.length})`], ['review', `Review (${reviewLogs.length})`], ['file', `Upload File (${fileLogs.length})`], ['ubah', `Perubahan (${ubahLogs.length})`]]
+        .map(([k, lbl]) => `<button class="au-tab ${AU_STATE.tab === k ? 'active' : ''}" type="button" onclick="auSetTab('${k}')">${lbl}</button>`).join('') +
+      `</div></div>${tlHtml}` +
+      `<div class="au-foot"><span>Sumber: Google Sheets tab <code>log_aktivitas</code> (hanya-tambah).</span><span>Akses: Admin · Editor · Viewer</span></div></div>`;
+    return;
+  }
+
+  // Mode global
+  const emails = [...new Set(logs.map(l => l.email).filter(Boolean))].sort();
+  const akList = [...new Set(logs.map(l => l.aksi).filter(Boolean))].sort();
+  const q = AU_STATE.q.toLowerCase();
+  const filtered = logs.filter(l => {
+    if (AU_STATE.aksi !== 'all' && l.aksi !== AU_STATE.aksi) return false;
+    if (AU_STATE.email !== 'all' && l.email !== AU_STATE.email) return false;
+    if (q && !`${l.judul} ${l.email} ${l.perubahan} ${l.id}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const listHtml = filtered.length ? `<div class="au-tl">` + filtered.map(l => {
+    const c = auClassify(l);
+    const hasRow = l.id && allData.some(r => r.recId === l.id);
+    return `<div class="au-item"><div class="au-dot ${c.dot}">${c.icon}</div><div class="au-card ${c.hcls || ''}">` +
+      `<div class="au-top"><div class="au-ttl">${esc(l.judul || c.title)} <span class="au-pill ${c.pill}">${esc(c.pillTxt)}</span></div><div class="au-time">${auFmtTime(l.waktu)}</div></div>` +
+      `<div class="au-actor">Oleh <b>${esc(l.email || '(tanpa email)')}</b>${auRoleBadge(l.email)}` +
+      (l.id ? ` · <button class="au-diff-btn" style="margin:0" type="button" onclick="openAuditFor('${esc(l.id)}')">${hasRow ? 'Lihat audit konten ini →' : 'Lihat log ID ini →'}</button>` : '') +
+      `</div>` + auRenderDiffHtml(l.perubahan, c.cat === 'file') + `</div></div>`;
+  }).join('') + `</div>` : `<div class="au-empty">Tidak ada log yang cocok dengan filter.</div>`;
+
+  dl.innerHTML = `<div class="au-head"><div><div class="au-kicker">🛡️ Audit Log Global</div><h2>Seluruh Aktivitas Dashboard</h2>` +
+    `<div class="au-meta">Menampilkan <b>${filtered.length}</b> dari ${AU_STATE.total} entri (maks 500 terbaru)</div></div>` +
+    `<div style="display:flex;gap:8px;flex-wrap:wrap" class="au-noprint">` +
+    `<button class="btn btn-ghost btn-sm" onclick="auToggleAllDiff()">↕️ Diff</button>` +
+    `<button class="btn btn-ghost btn-sm" onclick="printAudit()">🖨️ Cetak</button>` +
+    `<button class="btn btn-ghost btn-sm" onclick="closeAudit()">✕ Tutup</button></div></div>` +
+    `<div class="au-body"><div class="au-filters">` +
+    `<input type="text" placeholder="Cari judul, email, atau isi perubahan…" value="${esc(AU_STATE.q)}" oninput="AU_STATE.q=this.value;renderAuditListOnly()">` +
+    `<select onchange="AU_STATE.aksi=this.value;renderAuditDialog()"><option value="all">Semua Aksi</option>${akList.map(a => `<option value="${esc(a)}"${AU_STATE.aksi===a?' selected':''}>${esc(a)}</option>`).join('')}</select>` +
+    `<select onchange="AU_STATE.email=this.value;renderAuditDialog()"><option value="all">Semua Pengguna</option>${emails.map(e => `<option value="${esc(e)}"${AU_STATE.email===e?' selected':''}>${esc(e)}</option>`).join('')}</select>` +
+    `</div><div id="auGlobalList">${listHtml}</div>` +
+    `<div class="au-foot"><span>Sumber: Google Sheets tab <code>log_aktivitas</code>.</span><span>Akses: Admin · Editor · Viewer</span></div></div>`;
+}
+function renderAuditListOnly() {
+  const el = document.getElementById('auGlobalList');
+  if (!el) return;
+  const q = AU_STATE.q.toLowerCase();
+  const filtered = (AU_STATE.logs || []).filter(l => {
+    if (AU_STATE.aksi !== 'all' && l.aksi !== AU_STATE.aksi) return false;
+    if (AU_STATE.email !== 'all' && l.email !== AU_STATE.email) return false;
+    if (q && !`${l.judul} ${l.email} ${l.perubahan} ${l.id}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  el.innerHTML = filtered.length ? `<div class="au-tl">` + filtered.map(l => {
+    const c = auClassify(l);
+    const hasRow = l.id && allData.some(r => r.recId === l.id);
+    return `<div class="au-item"><div class="au-dot ${c.dot}">${c.icon}</div><div class="au-card ${c.hcls || ''}">` +
+      `<div class="au-top"><div class="au-ttl">${esc(l.judul || c.title)} <span class="au-pill ${c.pill}">${esc(c.pillTxt)}</span></div><div class="au-time">${auFmtTime(l.waktu)}</div></div>` +
+      `<div class="au-actor">Oleh <b>${esc(l.email || '(tanpa email)')}</b>${auRoleBadge(l.email)}` +
+      (l.id ? ` · <button class="au-diff-btn" style="margin:0" type="button" onclick="openAuditFor('${esc(l.id)}')">${hasRow ? 'Lihat audit konten ini →' : 'Lihat log ID ini →'}</button>` : '') +
+      `</div>` + auRenderDiffHtml(l.perubahan, c.cat === 'file') + `</div></div>`;
+  }).join('') + `</div>` : `<div class="au-empty">Tidak ada log yang cocok dengan filter.</div>`;
 }
 
 // ── EVENTS ────────────────────────────────────────────────

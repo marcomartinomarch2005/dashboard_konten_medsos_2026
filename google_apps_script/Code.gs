@@ -240,6 +240,50 @@ function writeLog_(email, aksi, id, judul, perubahan, notif) {
   }
 }
 
+/**
+ * Baca tab log_aktivitas untuk fitur Audit Konten (GET ?action=audit[&id=<recId>]).
+ * Tanpa id → maksimal 500 entri terbaru lintas konten. Dengan id → seluruh riwayat 1 konten.
+ */
+function readAudit_(idFilter) {
+  var sh = SpreadsheetApp.openById(SHEET_ID_()).getSheetByName(LOG_TAB_());
+  var targetId = String(idFilter || '').trim();
+  var roles = {};
+  try {
+    var pemilik = ownerEmail_();
+    if (pemilik) roles[pemilik] = 'admin';
+    Object.keys(PERAN_LIST_).forEach(function (p) {
+      emailList_(PERAN_LIST_[p]).forEach(function (e) { if (!roles[e]) roles[e] = p; });
+    });
+  } catch (err) { Logger.log('readAudit_ roles: ' + err); }
+  if (!sh || sh.getLastRow() < 2) return { logs: [], roles: roles, total: 0 };
+
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, LOG_COLS.length).getValues();
+  var out = [];
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    var rid = String(r[3] || '');
+    if (targetId && rid !== targetId) continue;
+    var w = r[0] instanceof Date
+      ? Utilities.formatDate(r[0], Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss')
+      : String(r[0] || '');
+    out.push({
+      waktu: w,
+      email: String(r[1] || ''),
+      aksi: String(r[2] || ''),
+      id: rid,
+      judul: String(r[4] || ''),
+      perubahan: String(r[5] || '')
+    });
+  }
+  var total = out.length;
+  // Terbaru di atas untuk global; kronologis untuk 1 konten.
+  if (!targetId) {
+    out.reverse();
+    if (out.length > 500) out = out.slice(0, 500);
+  }
+  return { logs: out, roles: roles, total: total };
+}
+
 // --- NOTIFIKASI TELEGRAM PER PERUBAHAN ---
 // Script Properties (semua opsional):
 //   NOTIFY_CHANGES       'off' untuk mematikan notifikasi perubahan
@@ -499,6 +543,10 @@ function doGet(e) {
     if (action === 'users') {
       if (!isAdmin_(email)) return jsonOutput_({ error: 'Akses ditolak: hanya admin yang bisa mengelola pengguna.' });
       return jsonOutput_(daftarPengguna_());
+    }
+    if (action === 'audit') {
+      if (role === 'kontributor') return jsonOutput_({ error: 'Akses ditolak: audit log hanya untuk admin, editor, dan viewer.' });
+      return jsonOutput_(readAudit_(e.parameter && e.parameter.id));
     }
     if (action === 'tg_code')  return jsonOutput_(buatKodeTelegram_(email));
     if (action === 'tg_check') return jsonOutput_(cekTautanTelegram_(email));
