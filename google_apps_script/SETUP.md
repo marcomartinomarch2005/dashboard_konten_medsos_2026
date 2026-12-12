@@ -348,6 +348,7 @@ tambah email baru beserta perannya, ganti peran lewat pilihan di tiap baris, ata
 |---|---|---|
 | Admin | `ADMIN_EMAILS` (baru) | akses penuh + kelola pengguna |
 | Editor | `ALLOWED_EMAILS` | akses penuh (edit, review, statistik) |
+| Viewer | `VIEWER_EMAILS` (baru) | hanya **melihat** seluruh dashboard (tabel, kalender, detail konten, statistik lengkap). Semua tombol ubah disembunyikan dan server menolak setiap penulisan (tambah, ubah, hapus, geser jadwal, review, kelola pengguna) |
 | Kontributor | `KONTRIBUTOR_EMAILS` | ajukan konten & lihat pengajuannya sendiri (§10) |
 
 - **Pemilik script** (akun yang men-deploy Web App) selalu admin, tidak perlu dicantumkan di daftar mana pun, dan tidak bisa diubah/dihapus dari dashboard. Ini pengaman agar tidak ada yang terkunci keluar.

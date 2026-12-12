@@ -322,6 +322,7 @@
     body.role-kontributor .kontrib-hint { display: block; }
     body.role-kontributor .only-penuh { display: none !important; }
     body:not(.role-kontributor) .only-kontrib { display: none !important; }
+    body.role-viewer .no-viewer { display: none !important; }
     .modal.readonly input, .modal.readonly select, .modal.readonly textarea { background: #f9fafb; pointer-events: none; }
     /* ── MANAJEMEN PENGGUNA ── */
     .um-add { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -797,7 +798,7 @@
         <button type="button" id="viewStatsBtn" onclick="setView('stats')">📊 Statistik</button>
       </div>
       <button class="btn btn-ghost" onclick="loadData()">↻ Perbarui</button>
-      <button class="btn btn-primary" id="btnAdd" onclick="openAddModal()">＋ Tambah Konten</button>
+      <button id="btnAdd" class="btn btn-primary no-viewer" onclick="openAddModal()">＋ Tambah Konten</button>
     </div>
   </div>
 
@@ -997,12 +998,13 @@
       <select id="umPeran">
         <option value="kontributor">Kontributor</option>
         <option value="editor">Editor</option>
+        <option value="viewer">Viewer</option>
         <option value="admin">Admin</option>
       </select>
       <button class="btn btn-primary btn-sm" id="umAddBtn" onclick="addUser()">＋ Tambah</button>
     </div>
     <div class="um-help">
-      <b>Admin</b>: akses penuh + kelola pengguna · <b>Editor</b>: akses penuh (edit, review, statistik) ·
+      <b>Admin</b>: akses penuh + kelola pengguna · <b>Editor</b>: akses penuh (edit, review, statistik) · <b>Viewer</b>: hanya melihat seluruh dashboard, tanpa mengubah ·
       <b>Kontributor</b>: hanya mengajukan konten &amp; melihat pengajuannya sendiri.
       Perubahan berlaku di permintaan berikutnya orang itu (paling lambat saat ia memuat ulang dashboard).
     </div>
@@ -1164,12 +1166,14 @@ let rescheduleRecId = null;
 // Dikirim server bersama data. Aturan sebenarnya dijaga Apps Script; di sini hanya tampilan.
 let ME = { email: '', role: 'penuh', telegram: false, bot: 'bbpomjpr_dash_bot' };
 const isKontrib = () => ME.role === 'kontributor';
+const isViewer  = () => ME.role === 'viewer';   // baca saja: semua tombol ubah disembunyikan, server menolak penulisan
 const ST_DIAJUKAN = 'Diajukan', ST_REVISI = 'Perlu revisi';
 const bisaDiubahKontrib = d => !d || d.status === ST_DIAJUKAN || d.status === ST_REVISI;
 
 function applyRole() {
   const k = isKontrib();
   document.body.classList.toggle('role-kontributor', k);
+  document.body.classList.toggle('role-viewer', isViewer());
   document.getElementById('btnAdd').textContent = k ? '＋ Ajukan Konten' : '＋ Tambah Konten';
   const tg = document.getElementById('btnTg');
   tg.classList.toggle('show', k);
@@ -1182,7 +1186,10 @@ function applyRole() {
 function renderBanner() {
   const el = document.getElementById('roleBanner');
   let cls = '', html = '';
-  if (isKontrib()) {
+  if (isViewer()) {
+    cls = 'info';
+    html = '<span class="grow">👀 Kamu masuk sebagai <b>viewer</b>: bisa melihat seluruh kalender, detail konten, dan statistik, tetapi tidak bisa mengubah apa pun.</span>';
+  } else if (isKontrib()) {
     const rev = allData.filter(d => d.status === ST_REVISI).length;
     const tgAjak = ME.telegram ? '' : ' <button class="btn btn-ghost btn-sm" onclick="openTgModal()">🔔 Hubungkan Telegram</button>';
     if (rev) {
@@ -1408,9 +1415,9 @@ function renderTable() {
       : `<span class="badge ${badgeClass(d.status)}">${statusLabel(d.status)}</span>`;
 
     // reschedule button only for overdue rows
-    const reschedBtn = ov && !isKontrib()
+    const reschedBtn = ov && !isKontrib() && !isViewer()
       ? `<button class="btn btn-ghost btn-sm" onclick="openReschedule('${d.recId}')" title="Geser Jadwal">📅</button>` : '';
-    const editLbl = isKontrib()
+    const editLbl = isViewer() ? 'Lihat' : isKontrib()
       ? (d.status === ST_REVISI ? 'Perbaiki' : bisaDiubahKontrib(d) ? 'Edit' : 'Lihat')
       : (d.status === ST_DIAJUKAN ? 'Review' : 'Edit');
 
@@ -1561,7 +1568,7 @@ function setupModalRole(d) {
   const k = isKontrib();
   const modal = document.querySelector('#modalOverlay .modal');
   const btnSave = document.getElementById('btnSave');
-  const editable = !k || bisaDiubahKontrib(d);
+  const editable = !isViewer() && (!k || bisaDiubahKontrib(d));
   modal.classList.toggle('readonly', !editable);
   btnSave.style.display = editable ? '' : 'none';
   if (k) {
@@ -1569,6 +1576,10 @@ function setupModalRole(d) {
     btnSave.textContent = !d ? 'Ajukan' : d.status === ST_REVISI ? 'Ajukan ulang' : 'Simpan';
     if (d) document.getElementById('modalTitle').textContent =
       d.status === ST_REVISI ? 'Perbaiki Pengajuan' : editable ? 'Edit Pengajuan' : 'Detail Pengajuan';
+  }
+  if (isViewer()) {
+    document.getElementById('btnDelete').style.display = 'none';
+    document.getElementById('modalTitle').textContent = 'Detail Konten';
   }
   document.getElementById('driveLabel').textContent = k
     ? 'Link naskah / foto / video di Google Drive (wajib)' : 'Link Google Drive Folder (opsional)';
@@ -1586,7 +1597,7 @@ function setupModalRole(d) {
 
   // kotak review owner untuk pengajuan yang menunggu
   const rb = document.getElementById('reviewBox');
-  const showReview = !k && d && d.status === ST_DIAJUKAN;
+  const showReview = !k && !isViewer() && d && d.status === ST_DIAJUKAN;
   rb.classList.toggle('show', !!showReview);
   if (showReview) {
     document.getElementById('reviewFrom').textContent = d.dibuat_oleh ? 'dari ' + d.dibuat_oleh : '';
@@ -1791,7 +1802,7 @@ async function deleteContent() {
 }
 
 // ── MANAJEMEN PENGGUNA (khusus admin; aturan dijaga di Apps Script) ──
-const PERAN_LBL = { admin: 'Admin', editor: 'Editor', kontributor: 'Kontributor' };
+const PERAN_LBL = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer', kontributor: 'Kontributor' };
 let UM_USERS = [];
 function renderUsers() {
   const me = (ME.email || '').toLowerCase();
@@ -2206,7 +2217,7 @@ function renderCalPanel(rows) {
 
   if (!items.length) {
     h += `<div class="cal-empty"><div class="big">🗓️</div>Belum ada konten di tanggal ini.<br><br>
-          <button class="btn btn-primary btn-sm" onclick="openAddModal('${selectedDate}')">＋ Tambah konten di tanggal ini</button></div>`;
+          <button class="btn btn-primary btn-sm no-viewer" onclick="openAddModal('${selectedDate}')">＋ Tambah konten di tanggal ini</button></div>`;
   }
   items.forEach(r => {
     const ov = isOverdue(r);
@@ -2223,9 +2234,9 @@ function renderCalPanel(rows) {
         ${r.tanggal_asal && r.tanggal_asal !== r.tanggal ? `<div class="cal-item-moved">↩ Asal: ${esc(fmtDateShort(r.tanggal_asal))}</div>` : ''}
         ${(() => { const sg = statsFor(r); return sg ? `<div class="cal-item-stat">📊 ${fmtK(sg.views)} views · ${fmtK(sg.reach)} reach · ${sg.inter.toLocaleString('id-ID')} interaksi <a href="#" onclick="openStatsFor('${esc(sg.key)}');return false">detail ›</a></div>` : ''; })()}
         <div class="cal-item-actions">
-          <button class="btn btn-primary btn-sm" onclick="openEditModal('${r.recId}')">Edit</button>
+          <button class="btn btn-primary btn-sm" onclick="openEditModal('${r.recId}')">${isViewer() ? 'Lihat' : 'Edit'}</button>
           ${r.drive_folder ? `<a href="${esc(r.drive_folder)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">📂 Buka Folder</a>` : ''}
-          ${r.status !== 'Posted' ? `<button class="btn btn-ghost btn-sm" onclick="openReschedule('${r.recId}')">📅 Geser</button>` : ''}
+          ${r.status !== 'Posted' ? `<button class="btn btn-ghost btn-sm no-viewer" onclick="openReschedule('${r.recId}')">📅 Geser</button>` : ''}
         </div>
       </div>`;
   });
@@ -2236,7 +2247,7 @@ function renderCalPanel(rows) {
       </div>`;
   });
   if (items.length) {
-    h += `<div style="padding-top:10px"><button class="btn btn-ghost btn-sm" onclick="openAddModal('${selectedDate}')">＋ Tambah konten lain di tanggal ini</button></div>`;
+    h += `<div style="padding-top:10px"><button class="btn btn-ghost btn-sm no-viewer" onclick="openAddModal('${selectedDate}')">＋ Tambah konten lain di tanggal ini</button></div>`;
   }
   panel.innerHTML = h + '</div>';
   bindTips(panel);
@@ -2530,7 +2541,7 @@ function stRenderDetail(groups) {
   }
   h += `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">` +
     (g.row && g.row.drive_folder ? `<a class="btn btn-ghost btn-sm" href="${esc(g.row.drive_folder)}" target="_blank" rel="noopener">📂 Folder Drive</a>` : '') +
-    (g.row ? `<button class="btn btn-ghost btn-sm" onclick="openEditModal('${g.row.recId}')">Edit konten</button>` : '') + '</div>';
+    (g.row ? `<button class="btn btn-ghost btn-sm" onclick="openEditModal('${g.row.recId}')">${isViewer() ? 'Lihat konten' : 'Edit konten'}</button>` : '') + '</div>';
   if (!g.kode && !isKontrib()) h += `<div class="st-meta" style="margin-top:10px">Postingan ini belum terhubung ke kalender. Isi kolom <code>kode_manual</code> di tab <code>statistik</code> (Sheets) dengan kode K-JPR-nya bila perlu.</div>`;
   el.innerHTML = h;
   bindTips(el);

@@ -48,6 +48,7 @@ function emailList_(key) {
 //   pemilik script  = admin tetap (tidak bisa dihapus/diturunkan, mencegah terkunci)
 //   ADMIN_EMAILS       = admin: akses penuh + kelola pengguna di dashboard
 //   ALLOWED_EMAILS     = editor: akses penuh (edit, review, statistik)
+//   VIEWER_EMAILS      = viewer: hanya melihat semua isi dashboard (kalender, statistik), tidak bisa mengubah apa pun
 //   KONTRIBUTOR_EMAILS = kontributor: hanya mengajukan & melihat pengajuannya sendiri
 // Ketiga daftar bisa diubah lewat panel "👥 Pengguna" (khusus admin) atau langsung di Script Properties.
 function ownerEmail_() {
@@ -60,26 +61,29 @@ function isAdmin_(email) {
 function isEmailAllowed_(email) {
   if (!email) return false;
   var e = email.toLowerCase();
-  return isAdmin_(e) || emailList_('ALLOWED_EMAILS').indexOf(e) !== -1 || emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1;
+  return isAdmin_(e) || emailList_('ALLOWED_EMAILS').indexOf(e) !== -1
+    || emailList_('VIEWER_EMAILS').indexOf(e) !== -1 || emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1;
 }
 
-/** 'kontributor' kalau email hanya ada di KONTRIBUTOR_EMAILS, selain itu 'penuh' (admin & editor). */
+/** 'penuh' (admin & editor), 'viewer' (baca saja), 'kontributor', atau 'penuh' sebagai default lama. */
 function roleOf_(email) {
   var e = String(email || '').toLowerCase();
   if (isAdmin_(e) || emailList_('ALLOWED_EMAILS').indexOf(e) !== -1) return 'penuh';
+  if (emailList_('VIEWER_EMAILS').indexOf(e) !== -1) return 'viewer';
   return emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1 ? 'kontributor' : 'penuh';
 }
 function isKontributor_(email) { return roleOf_(email) === 'kontributor'; }
 
 // --- MANAJEMEN PENGGUNA (khusus admin, SETUP.md §11) ---
-var PERAN_LIST_ = { admin: 'ADMIN_EMAILS', editor: 'ALLOWED_EMAILS', kontributor: 'KONTRIBUTOR_EMAILS' };
-var PERAN_LABEL_ = { admin: 'Admin', editor: 'Editor', kontributor: 'Kontributor' };
+var PERAN_LIST_ = { admin: 'ADMIN_EMAILS', editor: 'ALLOWED_EMAILS', viewer: 'VIEWER_EMAILS', kontributor: 'KONTRIBUTOR_EMAILS' };
+var PERAN_LABEL_ = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer', kontributor: 'Kontributor' };
 
 /** Peran tampilan: admin / editor / kontributor, atau '' kalau tidak terdaftar. */
 function peranOf_(email) {
   var e = String(email || '').toLowerCase();
   if (isAdmin_(e)) return 'admin';
   if (emailList_('ALLOWED_EMAILS').indexOf(e) !== -1) return 'editor';
+  if (emailList_('VIEWER_EMAILS').indexOf(e) !== -1) return 'viewer';
   if (emailList_('KONTRIBUTOR_EMAILS').indexOf(e) !== -1) return 'kontributor';
   return '';
 }
@@ -97,8 +101,8 @@ function daftarPengguna_() {
     out.push({ email: e, peran: peranOf_(e), pemilik: e === pemilik, telegram: !!tg[e] });
   };
   tambah(pemilik);
-  ['ADMIN_EMAILS', 'ALLOWED_EMAILS', 'KONTRIBUTOR_EMAILS'].forEach(function (k) { emailList_(k).forEach(tambah); });
-  var urut = { admin: 0, editor: 1, kontributor: 2 };
+  ['ADMIN_EMAILS', 'ALLOWED_EMAILS', 'VIEWER_EMAILS', 'KONTRIBUTOR_EMAILS'].forEach(function (k) { emailList_(k).forEach(tambah); });
+  var urut = { admin: 0, editor: 1, viewer: 2, kontributor: 3 };
   out.sort(function (a, b) { return (urut[a.peran] - urut[b.peran]) || a.email.localeCompare(b.email); });
   return { users: out };
 }
@@ -536,6 +540,7 @@ function doPost(e) {
     try {
       var role = roleOf_(email);
       if (method === 'USER') return jsonOutput_(kelolaPengguna_(email, payload));
+      if (role === 'viewer') throw aksesDitolak_('akun viewer hanya bisa melihat, tidak bisa mengubah data.');
       if (method === 'POST') {
         return jsonOutput_(createRecord_(fields, email, role));
       } else if (method === 'PATCH') {
