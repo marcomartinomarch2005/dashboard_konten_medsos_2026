@@ -723,3 +723,31 @@ function pasangTriggerStatistik() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncRepliz') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('syncRepliz').timeBased().everyDays(1).atHour(6).inTimezone(TZ_WIT).create();
 }
+
+/**
+ * Jalankan SEKALI dari editor Apps Script: pasang trigger mingguan (WIT)
+ *   - reminderMingguan : tiap Minggu 20.00–21.00
+ *   - laporanMingguan  : tiap Jumat 15.00–16.00
+ * Aman dijalankan ulang: trigger lama untuk dua fungsi ini dihapus dulu (tidak dobel).
+ * Setelah selesai, kirim konfirmasi ke Telegram berisi daftar trigger yang aktif.
+ */
+function pasangTriggerMingguan() {
+  var jadwal = [
+    { fn: 'reminderMingguan', hari: ScriptApp.WeekDay.SUNDAY, jam: 20, label: 'Minggu 20.00 WIT' },
+    { fn: 'laporanMingguan',  hari: ScriptApp.WeekDay.FRIDAY, jam: 15, label: 'Jumat 15.00 WIT' }
+  ];
+  var nama = jadwal.map(function (j) { return j.fn; });
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (nama.indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
+  });
+  jadwal.forEach(function (j) {
+    ScriptApp.newTrigger(j.fn).timeBased().onWeekDay(j.hari).atHour(j.jam).inTimezone(TZ_WIT).create();
+  });
+
+  var aktif = ScriptApp.getProjectTriggers().map(function (t) { return '• ' + t.getHandlerFunction(); });
+  var teks = '⏰ Trigger mingguan terpasang\n'
+    + jadwal.map(function (j) { return '• ' + j.fn + ' — ' + j.label; }).join('\n')
+    + '\n\nSemua trigger aktif di proyek:\n' + aktif.join('\n');
+  Logger.log(teks);
+  sendTelegram_(teks);
+}

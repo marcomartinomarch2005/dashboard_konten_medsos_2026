@@ -72,11 +72,20 @@ khusus untuk Apps Script:
    `https://api.telegram.org/bot<TOKEN>/getUpdates` → cari `"chat":{"id": ...}` → catat **chat ID**
 3. Isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_CHAT_ID` di Script Properties (langkah 2.3)
 
+**Status (12 Des 2026):** bot aktif = **@bbpomjpr_dash_bot**, dibuat owner; token dan chat ID
+tersimpan hanya di Script Properties proyek `konten_kalender_api` (jangan ditulis di repo/chat).
+Dipakai untuk reminder, laporan mingguan, dan notifikasi perubahan (§9.1).
+
 ---
 
 ## 5. Aktifkan trigger otomatis (pengganti cron Hermes)
 
-Di Apps Script editor → ikon jam (Triggers) di sidebar kiri → **Add Trigger**:
+**Cara cepat (disarankan):** di editor pilih fungsi `pasangTriggerMingguan` → ▶ Run (sekali saja).
+Fungsi ini memasang dua trigger di bawah dalam zona WIT, menghapus duplikat kalau dijalankan
+ulang, lalu mengirim konfirmasi ke Telegram berisi daftar trigger aktif. Trigger `syncRepliz`
+(`pasangTriggerStatistik`) tidak disentuh.
+
+Cara manual (sama hasilnya) — Apps Script editor → ikon jam (Triggers) di sidebar kiri → **Add Trigger**:
 
 **Trigger 1 — Reminder mingguan (dulu: Minggu 20:00 via Hermes)**
 - Function: `reminderMingguan`
