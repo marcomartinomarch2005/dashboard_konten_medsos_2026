@@ -395,6 +395,19 @@ respons statistik) dan pastikan `index.html` terbaru sudah ter-push.
 
 ---
 
+## 13. Ketahanan sel tanggal (15 Des 2026)
+
+Insiden: baris baru yang ditulis lewat API/konektor menyimpan `tanggal` sebagai **angka serial tanpa format tanggal**. `doGet` lalu gagal mengurutkan (`(a.fields.tanggal || "").localeCompare is not a function`), sehingga seluruh dashboard tidak memuat data.
+
+Perbaikan:
+- `Code.gs`: fungsi baru `cellDateStr_(v, withTime)` mengubah Date, angka serial Sheets, atau teks menjadi `yyyy-MM-dd` (kolom audit `*_pada`: `yyyy-MM-dd HH:mm:ss`). Dipakai di `readAllRows_` untuk `tanggal`/`tanggal_asal` dan kolom audit.
+- `Code.gs`: pengurutan `doGet` memakai `String(...)`.
+- `index.html`: `toRow` memaksa `tanggal` dan `tanggal_asal` menjadi string.
+
+Aktivasi: tempel `Code.gs` terbaru → **Deploy → Manage deployments → ✏️ → New version → Deploy** (URL tetap), lalu push `index.html`.
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:

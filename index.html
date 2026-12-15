@@ -1447,12 +1447,12 @@ function toRow(rec) {
   return {
     recId:        rec.id,
     judul:        f.judul        || '',
-    tanggal:      f.tanggal      || '',
+    tanggal:      String(f.tanggal      || ''),
     format:       normFormat(f.format),
     platform:     f.platform     || '',
     status:       f.status       || 'Draft',
     catatan:      f.catatan      || '',
-    tanggal_asal: f.tanggal_asal || '',
+    tanggal_asal: String(f.tanggal_asal || ''),
     drive_folder: f.drive_folder_url || '',
     drive_folder_url: f.drive_folder_url || '',
     links:        parseLinks(f.link_publikasi),  // link manual per platform (kolom link_publikasi)

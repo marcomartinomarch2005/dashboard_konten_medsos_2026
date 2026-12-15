@@ -201,6 +201,25 @@ function nowStr_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
 }
 
+/**
+ * Sel tanggal → teks. Menerima Date, angka serial Sheets (sel tanpa format tanggal,
+ * mis. hasil tulis lewat API), atau teks. Tanpa ini satu sel bertipe angka membuat
+ * pengurutan doGet gagal ("localeCompare is not a function") dan seluruh dashboard tidak memuat.
+ * withTime: true untuk kolom audit (*_pada).
+ */
+function cellDateStr_(v, withTime) {
+  var fmt = withTime ? 'yyyy-MM-dd HH:mm:ss' : 'yyyy-MM-dd';
+  if (v === null || v === undefined || v === '') return '';
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), fmt);
+  if (typeof v === 'number' && isFinite(v) && v > 20000 && v < 80000) {
+    // serial Sheets: hari sejak 1899-12-30; dibaca sebagai waktu lokal Sheet → format di UTC agar tidak bergeser
+    return Utilities.formatDate(new Date(Math.round((v - 25569) * 864e5)), 'UTC', fmt);
+  }
+  return String(v).trim();
+}
+
+var DATE_COLS = ['tanggal', 'tanggal_asal'];
+
 /** Nilai sel → teks untuk dibandingkan/dicatat (tanggal jadi yyyy-MM-dd seperti di dashboard). */
 function normVal_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
@@ -501,8 +520,10 @@ function readAllRows_() {
     COLUMNS.forEach(function (c) {
       if (c === 'id') return;
       var v = row[colIdx[c]];
-      if (v instanceof Date) {
-        // format tanggal/tanggal_asal jadi YYYY-MM-DD (hindari geser timezone)
+      if (DATE_COLS.indexOf(c) >= 0) {
+        // tanggal/tanggal_asal selalu teks YYYY-MM-DD, apa pun tipe selnya (Date, angka serial, teks)
+        v = cellDateStr_(v, false);
+      } else if (v instanceof Date) {
         v = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
       }
       fields[c] = v === null || v === undefined ? '' : v;
@@ -511,8 +532,7 @@ function readAllRows_() {
     AUDIT_COLS.forEach(function (c) {
       if (colIdx[c] === undefined) return;
       var v = row[colIdx[c]];
-      if (v instanceof Date) v = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
-      fields[c] = v === null || v === undefined ? '' : String(v);
+      fields[c] = /_pada$/.test(c) ? cellDateStr_(v, true) : (v === null || v === undefined ? '' : String(v));
     });
     rows.push({ id: String(row[colIdx['id']]), fields: fields, _row: r + 1 });
   }
@@ -558,7 +578,7 @@ function doGet(e) {
       rows = rows.filter(function (r) { return String(r.fields.dibuat_oleh || '').toLowerCase() === me; });
     }
     rows.sort(function (a, b) {
-      return (a.fields.tanggal || '').localeCompare(b.fields.tanggal || '');
+      return String(a.fields.tanggal || '').localeCompare(String(b.fields.tanggal || ''));
     });
     var records = rows.map(function (r) { return { id: r.id, fields: r.fields }; });
     return jsonOutput_({
