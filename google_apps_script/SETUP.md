@@ -406,6 +406,22 @@ Perbaikan:
 
 Aktivasi: tempel `Code.gs` terbaru → **Deploy → Manage deployments → ✏️ → New version → Deploy** (URL tetap), lalu push `index.html`.
 
+## 14. Mode Feed di tab Kalender (16 Des 2026)
+
+Tombol **Kalender / Feed** di kepala tab Kalender (hanya admin, editor, viewer; kontributor tidak melihatnya). Mode Feed menampilkan konten bulan yang dipilih seperti feed profil:
+- **Instagram**: grid 3 kolom, potongan 3:4;
+- **TikTok**: grid 3 kolom, rasio perkiraan 3:4;
+- **YouTube Shorts**: kartu 9:16;
+- **Facebook**: timeline, caption 3 baris + media 4:5 (perkiraan).
+
+Konten sudah tayang, terjadwal, dan dalam produksi bisa disaring dengan chip. Klik tile untuk panel: area yang terpotong di grid, sumber cover, caption (mode FB), dan cek keragaman dengan 2 cover tetangga.
+
+Backend (baca-saja, pengecualian AGENTS.md §6):
+- `?action=feed&bulan=YYYY-MM[&refresh=1]` → `readFeed_`: per baris bulan itu cari folder konten (`drive_folder_url`, kalau kosong lewat kode K-JPR di `catatan`), lalu pilih cover `04_SIAP_TAYANG/video/cover_*1080x1920*` → slide 1 `carousel/*slide01*` → placeholder, dan caption terbaru di `caption/`. Hasil di-cache 6 jam; tombol **↻ Pindai ulang** memaksa pindai ulang.
+- `?action=thumb&bulan=YYYY-MM&file=<id>` → `readThumb_`: thumbnail ±360 px sebagai data URI (Drive API `thumbnailLink`, cadangan `DriveApp.getThumbnail()`). Hanya file yang muncul di hasil pindai bulan itu yang dilayani; file Drive tetap privat.
+
+Aktivasi: tempel `Code.gs` terbaru → **Deploy → Manage deployments → ✏️ → New version → Deploy** (URL tetap), lalu push `index.html`. Izin Drive dan UrlFetch sudah dipakai fitur lain. Kalau Apps Script meminta otorisasi ulang, setujui dengan akun pemilik. Pindai pertama satu bulan bisa makan waktu ±1 menit.
+
 ---
 
 ## Setelah semua langkah di atas selesai

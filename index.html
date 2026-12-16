@@ -710,6 +710,92 @@
     .cal-empty { text-align: center; padding: 28px 8px 18px; color: var(--muted); font-size: .82rem; line-height: 1.5; }
     .cal-empty .big { font-size: 28px; margin-bottom: 6px; }
 
+    /* ── MODE FEED (preview grid IG/TikTok/Shorts + timeline FB) ── */
+    .cal-mode { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--bg); }
+    .cal-mode button { border: 0; background: transparent; padding: 5px 11px; border-radius: 6px; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
+    .cal-mode button.on { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .cal-box.feed-on .cal-legend, .cal-box.feed-on .cal-dow, .cal-box.feed-on .cal-grid, .cal-box.feed-on .cal-weeks { display: none; }
+    [hidden] { display: none !important; }
+    .fd-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px 12px; border-bottom: 1px solid var(--border); }
+    .fd-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--bg); }
+    .fd-seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font: inherit; font-size: .74rem; color: var(--muted); cursor: pointer; }
+    .fd-seg button.on { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .fd-chip { border: 1px solid var(--border); background: var(--surface); border-radius: 99px; padding: 3px 10px; font: inherit; font-size: .72rem; display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; }
+    .fd-chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .fd-chip.off { opacity: .45; text-decoration: line-through; }
+    .fd-chip .n { color: var(--muted); }
+    .fd-scan { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .7rem; }
+    .fd-profile { display: flex; align-items: center; gap: 14px; padding: 14px 16px 12px; max-width: 640px; margin: 0 auto; }
+    .fd-av { width: 54px; height: 54px; border-radius: 50%; padding: 2px; background: conic-gradient(#f9ce34,#ee2a7b,#6228d7,#f9ce34); flex: none; }
+    .fd-av.yt { background: #ff0033; } .fd-av.tt { background: #111; } .fd-av.fb { background: #1877f2; }
+    .fd-av div { width: 100%; height: 100%; border-radius: 50%; background: #0b2a6b; border: 2px solid #fff; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: .68rem; }
+    .fd-name { font-weight: 700; font-size: .9rem; }
+    .fd-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 3px; font-size: .74rem; color: var(--muted); }
+    .fd-stats b { color: var(--text); }
+    .fd-ptabs { display: flex; gap: 16px; margin-top: 8px; font-size: .74rem; color: var(--muted); }
+    .fd-ptabs .on { color: var(--text); font-weight: 700; border-bottom: 2px solid currentColor; padding-bottom: 3px; }
+    .fd-ptabs.fb .on { color: #1877f2; }
+    .fd-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px 18px; }
+    .fd-wrap.wide { max-width: none; }
+    .fd-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 3px; }
+    .fd-grid.yt { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 14px 8px; }
+    .fd-tile { position: relative; aspect-ratio: 3/4; overflow: hidden; background: #e9ecf3; cursor: pointer; border: 0; padding: 0; text-align: left; font: inherit; display: block; width: 100%; }
+    .fd-grid.yt .fd-tile { aspect-ratio: 9/16; border-radius: 10px; }
+    .fd-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fd-tile .ld, .fd-media .ld, .fd-prev .ld { position: absolute; inset: 0; background: linear-gradient(100deg,#e9ecf3 30%,#f5f7fb 50%,#e9ecf3 70%); background-size: 300% 100%; animation: fdShim 1.4s linear infinite; }
+    @keyframes fdShim { to { background-position: -150% 0; } }
+    .fd-tile .fi { position: absolute; top: 7px; right: 7px; }
+    .fd-tile .dt { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.55); color: #fff; font-size: .62rem; padding: 1px 6px; border-radius: 4px; }
+    .fd-badge { position: absolute; left: 6px; top: 6px; color: #fff; font-size: .58rem; font-weight: 800; letter-spacing: .3px; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    .fd-tile.plan::after { content: ''; position: absolute; inset: 0; border: 3px dashed var(--st); pointer-events: none; border-radius: inherit; }
+    .fd-tile .hv { position: absolute; inset: 0; background: rgba(15,18,30,.72); color: #fff; padding: 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; opacity: 0; transition: opacity .15s; font-size: .72rem; line-height: 1.3; }
+    .fd-tile:hover .hv { opacity: 1; }
+    .fd-tile.sel { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 2; }
+    .fd-ph { position: relative; width: 100%; height: 100%; padding: 28px 10px 24px; display: flex; flex-direction: column; gap: 6px; background: var(--fbg); color: var(--fc); }
+    .fd-ph .t { font-weight: 700; font-size: .76rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+    .fd-ph .c { font-size: .62rem; opacity: .75; font-family: Consolas, monospace; }
+    .fd-ph .w { margin-top: auto; font-size: .62rem; opacity: .85; }
+    .fd-ytt { font-size: .74rem; font-weight: 600; line-height: 1.3; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .fd-ytm { font-size: .68rem; color: var(--muted); margin-top: 2px; }
+    .fd-tl { display: flex; flex-direction: column; gap: 12px; max-width: 500px; margin: 0 auto; }
+    .fd-post { background: #fff; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+    .fd-post.plan { border: 2px dashed var(--st); }
+    .fd-post.sel { outline: 3px solid var(--accent); outline-offset: -1px; }
+    .fd-ph2 { display: flex; align-items: center; gap: 9px; padding: 10px 12px 6px; }
+    .fd-ph2 .av { width: 36px; height: 36px; border-radius: 50%; background: #0b2a6b; color: #fff; font-weight: 800; font-size: .6rem; display: grid; place-items: center; flex: none; }
+    .fd-ph2 b { font-size: .8rem; display: block; } .fd-ph2 small { color: var(--muted); font-size: .68rem; }
+    .fd-ph2 .bd { margin-left: auto; color: #fff; font-size: .58rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; }
+    .fd-text { padding: 2px 12px 8px; font-size: .8rem; line-height: 1.38; color: #050505; white-space: pre-line; }
+    .fd-text .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .fd-post.open .fd-text .clamp { display: block; }
+    .fd-text .tag { color: #1d4ed8; }
+    .fd-more { border: 0; background: none; padding: 0; color: #65676b; font: inherit; font-weight: 600; font-size: .76rem; cursor: pointer; }
+    .fd-text.miss { color: #9a5b00; background: #fff8f1; margin: 0 12px 8px; border: 1px dashed #f0c48f; border-radius: 7px; padding: 7px 9px; font-size: .72rem; white-space: normal; }
+    .fd-media { position: relative; aspect-ratio: 4/5; background: #e9ecf3; }
+    .fd-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fd-media .kind { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: .62rem; font-weight: 600; padding: 2px 7px; border-radius: 4px; }
+    .fd-foot { display: flex; justify-content: space-around; padding: 6px 8px; border-top: 1px solid #eef0f4; color: #65676b; font-size: .74rem; font-weight: 600; }
+    .fd-state { padding: 50px 20px; text-align: center; color: var(--muted); font-size: .82rem; line-height: 1.5; }
+    .fd-prev { position: relative; width: 200px; aspect-ratio: 9/16; margin: 0 auto 10px; border-radius: 10px; overflow: hidden; background: #111; }
+    .fd-prev img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .fd-crop { position: absolute; left: 0; right: 0; background: rgba(10,12,20,.6); pointer-events: none; }
+    .fd-crop-frame { position: absolute; left: 0; right: 0; border: 2px dashed #fff; pointer-events: none; }
+    .fd-crop-lbl { position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px; background: rgba(0,0,0,.7); color: #fff; font-size: .6rem; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+    .fd-box { border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; margin-top: 10px; background: #fafbfe; font-size: .74rem; }
+    .fd-box.warn { background: #fff8f1; border-color: #f7d4b0; color: #7a4a00; }
+    .fd-box .lbl { font-size: .64rem; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+    .fd-box code { font-family: Consolas, monospace; font-size: .68rem; word-break: break-all; color: #1f3a93; }
+    .fd-box .rule { color: var(--muted); margin-top: 4px; }
+    .fd-hook { background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; margin-top: 6px; white-space: pre-line; color: var(--text); }
+    .fd-nb { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 3px; margin-top: 6px; }
+    .fd-nb div { aspect-ratio: 3/4; border-radius: 3px; overflow: hidden; background: #e9ecf3; position: relative; }
+    .fd-nb.yt div { aspect-ratio: 9/16; }
+    .fd-nb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fd-nb .me { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .fd-nb .x { position: absolute; inset: 0; display: grid; place-items: center; font-size: .56rem; color: var(--muted); text-align: center; padding: 2px; }
+    .fd-badge { max-width: calc(100% - 34px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 640px) { .fd-grid.yt { grid-template-columns: repeat(3, minmax(0,1fr)); } .fd-scan { margin-left: 0; } .fd-badge .bl { display: none; } .fd-ph { padding-top: 24px; } .fd-ph .c { display: none; } }
+
     @media (max-width: 1100px) { .cal-layout { grid-template-columns: 1fr; } .cal-panel { position: static; } }
     @media (max-width: 640px) {
       .toolbar-actions { width: 100%; flex-wrap: wrap; }
@@ -966,7 +1052,11 @@
           <button class="cal-nav-btn" id="calNext" onclick="shiftMonth(1)" aria-label="Bulan berikutnya">›</button>
           <button class="btn btn-ghost btn-sm" onclick="goToday()">Hari ini</button>
         </div>
-        <div class="cal-legend">
+        <div class="cal-mode only-penuh" role="group" aria-label="Mode tampilan kalender">
+          <button type="button" data-calmode="cal" onclick="setCalMode('cal')">📅 Kalender</button>
+          <button type="button" data-calmode="feed" onclick="setCalMode('feed')">▦ Feed</button>
+        </div>
+        <div class="cal-legend" id="calLegend">
           <span><i class="lg-dot" style="background:var(--c-diajukan)"></i>Menunggu review</span>
           <span><i class="lg-dot" style="background:var(--c-revisi)"></i>Perlu revisi</span>
           <span><i class="lg-dot" style="background:var(--c-draft)"></i>Belum</span>
@@ -987,6 +1077,7 @@
       <div class="cal-dow"><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div class="wkend">Sab</div><div class="wkend">Min</div></div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-weeks" id="calWeeks"></div>
+      <div class="feed-box" id="feedBox" hidden></div>
     </div>
     <aside class="cal-panel" id="calPanel"></aside>
   </div>
@@ -2748,6 +2839,10 @@ function renderCalendar() {
   document.getElementById('calPrev').disabled = opts.indexOf(ym) <= 0;
   document.getElementById('calNext').disabled = opts.indexOf(ym) >= opts.length - 1;
 
+  const feedOn = calMode === 'feed' && !isKontrib();
+  syncCalMode(feedOn);
+  if (feedOn) { renderFeed(ym); return; }
+
   if (!selectedDate || selectedDate.slice(0, 7) !== ym) {
     selectedDate = THIS_YM === ym ? today : null;
   }
@@ -2872,6 +2967,271 @@ function renderCalPanel(rows) {
   }
   panel.innerHTML = h + '</div>';
   bindTips(panel);
+}
+
+// ── MODE FEED (16 Des 2026) ───────────────────────────────
+// Preview grid profil IG/TikTok/YouTube Shorts + timeline Facebook untuk bulan di kalender.
+// Data: GET ?action=feed&bulan=YYYY-MM → Apps Script membaca (baca-saja) 04_SIAP_TAYANG/ tiap folder
+// konten: cover 9:16 → slide 1 carousel → tanpa cover, plus caption. Gambar: GET ?action=thumb (data URI).
+// Rasio grid TikTok, rasio gambar & potongan caption FB adalah perkiraan, belum diverifikasi di aplikasinya.
+let calMode = 'cal';
+try { if (localStorage.getItem('dashboard_calmode') === 'feed') calMode = 'feed'; } catch (e) {}
+const FD = { ym: '', data: null, loading: false, error: '', plat: 'ig', groups: { posted: true, sched: true, prod: true }, sel: null, open: {}, thumbs: {}, queue: [], busy: 0 };
+try { const p = localStorage.getItem('dashboard_feedplat'); if (p) FD.plat = p; } catch (e) {}
+const FD_PLAT = {
+  ig: { key: 'Instagram', name: 'Instagram', cols: 3, g: 4 / 3, crop: 'grid 3:4' },
+  tt: { key: 'TikTok',    name: 'TikTok',    cols: 3, g: 4 / 3, crop: 'grid TikTok 3:4 (perkiraan)' },
+  yt: { key: 'YouTube',   name: 'YouTube Shorts', cols: 5, g: 16 / 9, crop: 'tab Shorts 9:16' },
+  fb: { key: 'Facebook',  name: 'Facebook (timeline)', cols: 1, g: 5 / 4, crop: 'feed FB 4:5 (perkiraan)' },
+};
+const FD_GROUPS = [
+  { id: 'posted', label: 'Sudah tayang',   color: 'var(--c-posted)' },
+  { id: 'sched',  label: 'Terjadwal',      color: 'var(--c-terjadwal)' },
+  { id: 'prod',   label: 'Dalam produksi', color: 'var(--c-siap)' },
+];
+const FD_FMT = {
+  reels:    { name: 'Reels',    bg: '#fde8e8', fc: '#8f1d21', kind: '▶ Reels' },
+  carousel: { name: 'Carousel', bg: '#e6ecff', fc: '#1f3a93', kind: '▦ Album foto' },
+  single:   { name: 'Single',   bg: '#dff5f1', fc: '#0b5f55', kind: 'Foto' },
+  story:    { name: 'Story',    bg: '#f3e8ff', fc: '#6b21a8', kind: 'Foto' },
+};
+const fdFmt = f => /reels|video|tiktok/i.test(f) ? 'reels' : /carousel/i.test(f) ? 'carousel' : /story|poster/i.test(f) ? 'story' : 'single';
+const fdGroup = r => r.status === 'Posted' ? 'posted' : (r.status === 'Terjadwal' || r.status === 'Siap posting') ? 'sched' : 'prod';
+const fdP = () => FD_PLAT[FD.plat] || FD_PLAT.ig;
+const fdShort = d => d ? `${+d.slice(8, 10)} ${NAMA_BULAN[+d.slice(5, 7) - 1].slice(0, 3)}` : '';
+
+function setCalMode(m) {
+  calMode = m;
+  try { localStorage.setItem('dashboard_calmode', m); } catch (e) {}
+  renderCalendar();
+}
+function syncCalMode(feedOn) {
+  document.querySelectorAll('[data-calmode]').forEach(b => b.classList.toggle('on', b.dataset.calmode === (feedOn ? 'feed' : 'cal')));
+  document.querySelector('#calView .cal-box').classList.toggle('feed-on', feedOn);
+  document.getElementById('feedBox').hidden = !feedOn;
+}
+
+async function loadFeed(ym, refresh) {
+  FD.loading = true; FD.error = '';
+  if (FD.ym !== ym) { FD.data = null; FD.sel = null; FD.open = {}; }
+  FD.ym = ym;
+  renderFeed(ym);
+  try {
+    const json = await atFetch(`?action=feed&bulan=${ym}${refresh ? '&refresh=1' : ''}`);
+    if (FD.ym !== ym) return;                 // bulan sudah diganti saat menunggu
+    if (!json || !json.items) throw new Error('Backend belum mendukung mode Feed (deploy ulang Apps Script, lihat SETUP.md).');
+    FD.data = json;
+    if (refresh) {
+      const v = Object.values(json.items);
+      showToast(`Pindai selesai: ${v.filter(x => x.thumb).length} cover, ${v.filter(x => x.cap).length} caption ditemukan.`);
+    }
+  } catch (e) {
+    if (FD.ym === ym) FD.error = e.message;
+  }
+  FD.loading = false;
+  if (FD.ym === ym && currentView === 'cal' && calMode === 'feed') renderFeed(ym);
+}
+
+// Gambar dimuat bertahap (maks 4 permintaan sekaligus) dan disimpan di memori selama sesi.
+function fdNeedThumb(t) {
+  if (!t || FD.thumbs[t.id] !== undefined || FD.queue.includes(t.id)) return;
+  FD.queue.push(t.id);
+  fdPump();
+}
+function fdPump() {
+  while (FD.busy < 4 && FD.queue.length) {
+    const id = FD.queue.shift(), ym = FD.ym;
+    FD.busy++;
+    atFetch(`?action=thumb&bulan=${ym}&file=${encodeURIComponent(id)}`)
+      .then(j => { FD.thumbs[id] = (j && j.img) || ''; })
+      .catch(() => { FD.thumbs[id] = ''; })
+      .finally(() => {
+        FD.busy--;
+        document.querySelectorAll(`[data-thumb="${id}"]`).forEach(el => { el.outerHTML = fdImg({ id }, el.dataset.alt || ''); });
+        fdPump();
+      });
+  }
+}
+function fdImg(t, alt) {
+  if (!t) return '';
+  const src = FD.thumbs[t.id];
+  if (src === undefined) { fdNeedThumb(t); return `<span class="ld" data-thumb="${t.id}" data-alt="${esc(alt)}"></span>`; }
+  return src ? `<img src="${src}" alt="${esc(alt)}" loading="lazy" onload="fdCrop(this)">` : `<span class="fd-ph" style="--fbg:#eef0f5;--fc:#6b7280"><span class="w">Gambar gagal dimuat</span></span>`;
+}
+
+function fdItems(ym) {
+  const info = (FD.data && FD.data.items) || {};
+  return allData
+    .filter(r => (r.tanggal || '').slice(0, 7) === ym && matchesFilters(r))
+    .map((r, i) => ({ r, i, f: fdFmt(r.format), g: fdGroup(r), st: statusKey(r), x: info[r.recId] || null }))
+    .sort((a, b) => b.r.tanggal.localeCompare(a.r.tanggal) || b.i - a.i);   // terbaru di kiri atas
+}
+function fdVisible(list) {
+  return list.filter(it => FD.groups[it.g] && it.r.platform.includes(fdP().key));
+}
+
+function renderFeed(ym) {
+  const box = document.getElementById('feedBox');
+  if (!ME.email) {   // belum login / data utama belum dimuat: jangan memanggil server dulu
+    box.innerHTML = '<div class="fd-state">⏳ Memuat data…</div>';
+    document.getElementById('calPanel').innerHTML = '';
+    return;
+  }
+  if (FD.ym !== ym || (!FD.data && !FD.loading && !FD.error)) { loadFeed(ym, false); return; }
+  const P = fdP(), all = fdItems(ym), pool = all.filter(it => it.r.platform.includes(P.key)), list = fdVisible(all);
+  const n = g => pool.filter(it => it.g === g).length;
+  const dp = String(FD.data?.dipindai || '').match(/^\d{4}-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  const scanned = !FD.data ? '' : dp
+    ? `Dipindai ${+dp[2]} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][+dp[1] - 1]} · ${dp[3]}.${dp[4]}`
+    : `Dipindai ${esc(String(FD.data.dipindai || ''))}`;
+  let h = `<div class="fd-tools">
+      <div class="fd-seg">${Object.entries(FD_PLAT).map(([k, p]) => `<button type="button" class="${FD.plat === k ? 'on' : ''}" onclick="fdSetPlat('${k}')">${p.name.replace(' (timeline)', '')}</button>`).join('')}</div>
+      ${FD_GROUPS.map(g => `<button type="button" class="fd-chip ${FD.groups[g.id] ? '' : 'off'}" onclick="fdToggle('${g.id}')"><i style="background:${g.color}"></i>${g.label} <span class="n">${n(g.id)}</span></button>`).join('')}
+      <div class="fd-scan"><span>${FD.loading ? 'Memindai folder konten…' : scanned}</span>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="loadFeed('${ym}', true)" ${FD.loading ? 'disabled' : ''} title="Baca ulang cover dan caption dari folder konten di Drive">↻ Pindai ulang</button></div>
+    </div>`;
+  if (!FD.data) {
+    h += FD.loading
+      ? `<div class="fd-state">⏳ Memindai folder konten ${NAMA_BULAN[+ym.slice(5, 7) - 1]} di Google Drive…<br><small>Pemindaian pertama bisa makan waktu hingga ±1 menit. Setelah itu hasilnya disimpan 6 jam.</small></div>`
+      : `<div class="fd-state">⚠️ Gagal memuat mode Feed: ${esc(FD.error)}</div>`;
+    box.innerHTML = h;
+    renderFeedPanel(list);
+    return;
+  }
+  const yt = FD.plat === 'yt', fb = FD.plat === 'fb';
+  const withCover = pool.filter(it => it.x && it.x.thumb).length;
+  h += `<div class="fd-profile">
+      <div class="fd-av ${FD.plat}"><div>BPOM</div></div>
+      <div>
+        <div class="fd-name">${yt || fb ? 'BBPOM di Jayapura' : 'bpom.jayapura'}</div>
+        <div class="fd-stats"><span><b>${n('posted')}</b> tayang</span><span><b>${pool.length - n('posted')}</b> akan tayang</span>
+          <span><b>${withCover}/${pool.length}</b> punya cover</span>${fb ? `<span><b>${pool.filter(it => it.x && it.x.cap).length}/${pool.length}</b> punya caption</span>` : ''}</div>
+        ${yt ? '<div class="fd-ptabs"><span>Beranda</span><span>Video</span><span class="on">Shorts</span><span>Playlist</span></div>' : ''}
+        ${fb ? '<div class="fd-ptabs fb"><span class="on">Postingan</span><span>Tentang</span><span>Reels</span><span>Foto</span></div>' : ''}
+      </div></div>`;
+  h += `<div class="fd-wrap ${yt ? 'wide' : ''}">`;
+  if (!list.length) h += '<div class="fd-state">Tidak ada konten untuk platform dan filter ini.</div>';
+  else if (fb) h += `<div class="fd-tl">${list.map(fdPost).join('')}</div>`;
+  else h += `<div class="fd-grid ${yt ? 'yt' : ''}">${list.map(fdTile).join('')}</div>`;
+  box.innerHTML = h + '</div>';
+  renderFeedPanel(list);
+}
+
+function fdBadge(it) {
+  if (it.g === 'posted') return null;
+  const label = it.r.tanggal === today ? 'Hari ini' : it.st === 'overdue' ? 'Terlambat' : statusLabel(it.r.status);
+  return { label, color: `var(--c-${it.st})` };
+}
+function fdPlaceholder(it) {
+  const F = FD_FMT[it.f], kode = (it.x && it.x.kode) || '';
+  return `<span class="fd-ph" style="--fbg:${F.bg};--fc:${F.fc}"><span class="t">${esc(it.r.judul)}</span><span class="c">${esc(kode || 'tanpa kode K-JPR')}</span><span class="w">⚠ Cover belum ditemukan</span></span>`;
+}
+function fdTile(it) {
+  const b = fdBadge(it), t = it.x && it.x.thumb, yt = FD.plat === 'yt';
+  const tile = `<button type="button" class="fd-tile ${b ? 'plan' : ''} ${FD.sel === it.r.recId ? 'sel' : ''}" style="--st:var(--c-${it.st})" onclick="fdSelect('${it.r.recId}')">
+      ${t ? fdImg(t, it.r.judul) : fdPlaceholder(it)}
+      ${b ? `<span class="fd-badge" style="background:${b.color}" title="${esc(b.label)} · ${fdShort(it.r.tanggal)}"><span class="bl">${esc(b.label)} · </span>${fdShort(it.r.tanggal)}</span>` : `<span class="dt">${fdShort(it.r.tanggal)}</span>`}
+      ${!yt && it.f !== 'single' && it.f !== 'story' ? `<span class="fi">${fmtIcon(it.r.format)}</span>` : ''}
+      <span class="hv"><b>${esc(it.r.judul)}</b><small>${FD_FMT[it.f].name} · ${esc(statusLabel(it.r.status))} · ${fdShort(it.r.tanggal)}</small></span>
+    </button>`;
+  return yt ? `<div>${tile}<div class="fd-ytt">${esc(it.r.judul)}</div><div class="fd-ytm">${b ? esc(b.label) + ' · ' : ''}${fdShort(it.r.tanggal)}</div></div>` : tile;
+}
+const fdCapHTML = t => esc(t).replace(/(^|\s)(#[\wÀ-ÿ]+)/g, '$1<span class="tag">$2</span>');
+function fdPost(it) {
+  const b = fdBadge(it), x = it.x || {}, open = !!FD.open[it.r.recId];
+  const when = b ? `Dijadwalkan ${fdShort(it.r.tanggal)}` : `${fdShort(it.r.tanggal)} · 🌐`;
+  const text = x.cap
+    ? `<div class="fd-text"><div class="clamp">${fdCapHTML(x.cap.teks + (x.cap.panjang > x.cap.teks.length ? '…' : ''))}</div><button type="button" class="fd-more" onclick="event.stopPropagation();fdOpen('${it.r.recId}')">${open ? 'Sembunyikan' : 'Lihat selengkapnya'}</button></div>`
+    : `<div class="fd-text miss">⚠ ${x.kode ? 'Caption belum ada di <code>04_SIAP_TAYANG/caption/</code>.' : 'Tanpa kode K-JPR, caption tidak bisa dicari.'} Judul: <b>${esc(it.r.judul)}</b></div>`;
+  return `<article class="fd-post ${b ? 'plan' : ''} ${FD.sel === it.r.recId ? 'sel' : ''} ${open ? 'open' : ''}" style="--st:var(--c-${it.st})" onclick="fdSelect('${it.r.recId}')">
+      <div class="fd-ph2"><span class="av">BPOM</span><div><b>BBPOM di Jayapura</b><small>${when}</small></div>${b ? `<span class="bd" style="background:${b.color}">${esc(b.label)}</span>` : ''}</div>
+      ${text}
+      <div class="fd-media">${x.thumb ? fdImg(x.thumb, it.r.judul) : fdPlaceholder(it)}<span class="kind">${FD_FMT[it.f].kind}</span></div>
+      <div class="fd-foot"><span>👍 Suka</span><span>💬 Komentar</span><span>↗ Bagikan</span></div>
+    </article>`;
+}
+
+function fdSetPlat(k) { FD.plat = k; try { localStorage.setItem('dashboard_feedplat', k); } catch (e) {} renderFeed(FD.ym); }
+function fdToggle(g) { FD.groups[g] = !FD.groups[g]; renderFeed(FD.ym); }
+function fdOpen(id) { FD.open[id] = !FD.open[id]; FD.sel = id; renderFeed(FD.ym); }
+function fdSelect(id) {
+  FD.sel = id;
+  renderFeed(FD.ym);
+  if (window.matchMedia('(max-width: 1100px)').matches) document.getElementById('calPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Arsir bagian cover yang terpotong di grid platform (pratinjau di panel kanan).
+function fdCrop(img) {
+  const box = img.closest('.fd-prev');
+  if (!box || !img.naturalWidth) return;
+  box.querySelectorAll('.fd-crop,.fd-crop-frame,.fd-crop-lbl').forEach(e => e.remove());
+  const r = img.naturalHeight / img.naturalWidth, P = fdP(), g = P.g;
+  if (Math.abs(r - g) < 0.02) { box.insertAdjacentHTML('beforeend', `<span class="fd-crop-lbl">tampil utuh di ${P.crop}</span>`); return; }
+  // gambar tampil "contain" di kotak 9:16 (lebar penuh untuk gambar ≤ 9:16); semua angka dalam % kotak
+  const imgH = Math.min(1, r / (16 / 9)) * 100, top = (100 - imgH) / 2;
+  if (r > g) {          // gambar lebih tinggi dari tile: atas-bawah terpotong
+    const band = imgH * (1 - g / r) / 2;
+    box.insertAdjacentHTML('beforeend',
+      `<div class="fd-crop" style="top:${top}%;height:${band}%"></div><div class="fd-crop" style="bottom:${top}%;height:${band}%"></div>
+       <div class="fd-crop-frame" style="top:${top + band}%;bottom:${top + band}%"></div>`);
+  } else {              // gambar lebih lebar dari tile: kiri-kanan terpotong
+    const side = (1 - r / g) / 2 * 100;
+    box.insertAdjacentHTML('beforeend',
+      `<div class="fd-crop" style="top:${top}%;height:${imgH}%;right:auto;width:${side}%"></div><div class="fd-crop" style="top:${top}%;height:${imgH}%;left:auto;width:${side}%"></div>
+       <div class="fd-crop-frame" style="top:${top}%;bottom:${top}%;left:${side}%;right:${side}%"></div>`);
+  }
+  box.insertAdjacentHTML('beforeend', `<span class="fd-crop-lbl">area yang tampil di ${P.crop}</span>`);
+}
+
+function renderFeedPanel(list) {
+  const panel = document.getElementById('calPanel');
+  const idx = list.findIndex(it => it.r.recId === FD.sel);
+  if (idx < 0) {
+    panel.innerHTML = `<div class="cal-empty"><div class="big">▦</div>Klik salah satu postingan untuk melihat detail, sumber cover, dan caption.<br><br>
+      <small>Cover dipilih otomatis dari <code>04_SIAP_TAYANG/</code>: cover 9:16, lalu slide 1 carousel.</small></div>`;
+    return;
+  }
+  const it = list[idx], r = it.r, x = it.x || {}, P = fdP(), fb = FD.plat === 'fb';
+  const dt = new Date(r.tanggal + 'T00:00:00');
+  const pos = fb ? `Urutan ke-${idx + 1} di timeline` : `Posisi di grid: baris ${Math.floor(idx / P.cols) + 1}, kolom ${idx % P.cols + 1}`;
+  let h = `<div class="cal-panel-head">
+      <div class="cal-panel-date">${NAMA_HARI[dt.getDay()]}, ${dt.getDate()} ${NAMA_BULAN[dt.getMonth()]} ${dt.getFullYear()}</div>
+      <div class="cal-panel-sub">${pos} · ${esc(P.name)}</div></div><div class="cal-panel-body" style="padding-top:12px">`;
+  if (x.thumb) h += `<div class="fd-prev">${fdImg(x.thumb, r.judul)}</div>`;
+  h += `<div class="cal-item-title">${esc(r.judul)}</div>
+    <div class="cal-item-note" style="font-family:Consolas,monospace">${esc(x.kode || 'tanpa kode K-JPR')}</div>
+    <div class="cal-item-row" style="margin-top:6px">
+      ${it.st === 'overdue' ? '<span class="badge badge-overdue">Terlambat</span>' : `<span class="badge ${badgeClass(r.status)}">${esc(statusLabel(r.status))}</span>`}
+      ${r.format ? `<span class="fmt-badge ${fmtBadgeClass(r.format)}">${esc(r.format)}</span>` : ''}</div>`;
+  if (x.thumb) {
+    h += `<div class="fd-box"><div class="lbl">Sumber cover</div><code>${esc(x.folder || x.kode)}/${esc(x.thumb.path)}</code>
+      <div class="rule">Dipilih otomatis · aturan: ${x.thumb.aturan === 'cover' ? '① cover 9:16' : '② slide 1 carousel'}${x.cariKode ? ' · folder ditemukan lewat kode (link folder di Sheet kosong)' : ''}</div></div>`;
+  } else {
+    h += `<div class="fd-box warn"><div class="lbl">Belum ada cover</div>${x.note ? esc(x.note) :
+      'Di <code>04_SIAP_TAYANG/</code> belum ada <code>video/cover_*1080x1920*</code> atau <code>carousel/*slide01*</code> / <code>01.png</code>.'}</div>`;
+  }
+  if (fb) {
+    if (x.cap) {
+      const first = x.cap.teks.split('\n').find(l => l.trim()) || '';
+      const hook = first.length > 170 ? first.slice(0, 170).replace(/\s+\S*$/, '') + '…' : first;
+      const own = /facebook/i.test(x.cap.bagian) && !/instagram/i.test(x.cap.bagian);
+      h += `<div class="fd-box"><div class="lbl">Sumber caption</div><code>04_SIAP_TAYANG/caption/${esc(x.cap.nama)}</code>
+        <div class="rule">Bagian: ${esc(x.cap.bagian || 'seluruh file (tanpa judul bagian)')} · ${x.cap.panjang.toLocaleString('id-ID')} karakter${own ? ' · <b style="color:var(--c-posted)">versi khusus FB</b>' : ''}</div>
+        <div class="rule">Baris pembuka yang pasti terbaca sebelum “Lihat selengkapnya”:</div><div class="fd-hook">${fdCapHTML(hook)}</div></div>`;
+    } else {
+      h += `<div class="fd-box warn"><div class="lbl">Caption FB</div>${x.kode ? 'Belum ada file <code>caption_*</code> di <code>04_SIAP_TAYANG/caption/</code>.' : 'Tanpa kode K-JPR, jadi tidak ada folder yang bisa dibaca.'}</div>`;
+    }
+  }
+  const nb = [-2, -1, 0, 1, 2].map(o => list[idx + o]);
+  h += `<div class="fd-box"><div class="lbl">Cek keragaman cover (aturan 11 Des)</div>
+      <div class="rule">2 konten sebelum & sesudah di ${fb ? 'timeline' : 'grid'}. Palet, komposisi, dan objek utama sebaiknya beda.</div>
+      <div class="fd-nb ${FD.plat === 'yt' ? 'yt' : ''}">${nb.map((n, k) => !n ? '<div></div>' :
+        `<div class="${k === 2 ? 'me' : ''}">${n.x && n.x.thumb ? fdImg(n.x.thumb, '') : '<span class="x">tanpa<br>cover</span>'}</div>`).join('')}</div></div>
+    <div class="cal-item-actions" style="margin-top:12px">
+      <button class="btn btn-primary btn-sm" onclick="openEditModal('${r.recId}')">${isViewer() ? 'Lihat' : 'Edit'}</button>
+      ${r.drive_folder ? `<a href="${esc(r.drive_folder)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">📂 Buka Folder</a>` : ''}
+    </div></div>`;
+  panel.innerHTML = h;
 }
 
 // ── STATISTIK (Repliz) ────────────────────────────────────

@@ -570,6 +570,13 @@ function doGet(e) {
     }
     if (action === 'tg_code')  return jsonOutput_(buatKodeTelegram_(email));
     if (action === 'tg_check') return jsonOutput_(cekTautanTelegram_(email));
+    if (action === 'feed' || action === 'thumb') {
+      // Mode Feed di tab Kalender: baca-saja cover/slide 1/caption dari folder konten (lihat FEED PREVIEW di bawah).
+      if (role === 'kontributor') return jsonOutput_({ error: 'Akses ditolak: mode Feed hanya untuk admin, editor, dan viewer.' });
+      var bulan = String(e.parameter.bulan || '');
+      if (action === 'feed') return jsonOutput_(readFeed_(bulan, e.parameter.refresh === '1'));
+      return jsonOutput_(readThumb_(bulan, String(e.parameter.file || '')));
+    }
 
     var rows = readAllRows_();
     if (role === 'kontributor') {
@@ -1307,4 +1314,192 @@ function tesIzinDrive() {
   var t = f.createFolder('_tes_izin_hapus_saya');
   t.setTrashed(true);
   Logger.log('Izin TULIS Drive OK! Folder: ' + f.getName() + ' | ID: ' + f.getId() + ' | URL: ' + f.getUrl());
+}
+
+// ══════════════════════════════════════════════════════════════
+// FEED PREVIEW — mode "Feed" di tab Kalender (16 Des 2026)
+// BACA-SAJA: mencari cover 9:16, slide 1 carousel, dan caption di 04_SIAP_TAYANG/ tiap folder
+// konten. Tidak membuat, memindah, mengubah, atau membagikan file apa pun (AGENTS.md §6, pengecualian
+// 16 Des 2026). Thumbnail dikirim sebagai data URI kecil, jadi file Drive tetap privat.
+// Folder konten: kolom drive_folder_url; kalau kosong, dicari lewat kode K-JPR di nama folder.
+// Hasil pindai di-cache 6 jam (batas CacheService); tombol "Pindai ulang" di dashboard memaksa pindai baru.
+// ══════════════════════════════════════════════════════════════
+var FEED_CACHE_SEC_ = 21600;
+var FEED_CAP_MAX_ = 1200;
+var FEED_KODE_RE_ = /K-JPR-\d{4}-\d{2}-M?\d+/;
+var FEED_CHUNK_ = 30000; // karakter per potongan cache (nilai CacheService maks 100 KB, emoji bisa 4 byte)
+
+function cachePutBig_(key, str) {
+  var parts = {}, n = Math.max(1, Math.ceil(str.length / FEED_CHUNK_));
+  for (var i = 0; i < n; i++) parts[key + '_' + i] = str.slice(i * FEED_CHUNK_, (i + 1) * FEED_CHUNK_);
+  parts[key + '_n'] = String(n);
+  CacheService.getScriptCache().putAll(parts, FEED_CACHE_SEC_);
+}
+function cacheGetBig_(key) {
+  var c = CacheService.getScriptCache(), n = +c.get(key + '_n');
+  if (!n) return null;
+  var keys = [];
+  for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+  var got = c.getAll(keys), s = '';
+  for (i = 0; i < n; i++) { if (got[keys[i]] == null) return null; s += got[keys[i]]; }
+  return s;
+}
+
+/** { bulan, dipindai, items: { <id baris>: { kode, folder, cariKode, thumb, cap, note } } } */
+function readFeed_(ym, refresh) {
+  if (!/^\d{4}-\d{2}$/.test(ym)) throw new Error('Parameter bulan tidak valid (format YYYY-MM).');
+  var key = 'feed_v1_' + ym;
+  if (!refresh) { var hit = cacheGetBig_(key); if (hit) return JSON.parse(hit); }
+  var rows = readAllRows_().filter(function (r) { return String(r.fields.tanggal || '').slice(0, 7) === ym; });
+  var items = {}, memo = {};
+  rows.forEach(function (r) {
+    var kode = (String(r.id).match(FEED_KODE_RE_) || String(r.fields.catatan || '').match(FEED_KODE_RE_) || [''])[0];
+    var out = { kode: kode, folder: '', cariKode: false, thumb: null, cap: null, note: '' };
+    try {
+      var siap = feedSiapFolder_(r.fields.drive_folder_url, kode, memo, out);
+      if (siap) {
+        out.thumb = feedPilihThumb_(siap);
+        out.cap = feedPilihCaption_(siap, r.fields.format);
+      }
+    } catch (err) {
+      out.note = 'Gagal membaca folder: ' + (err.message || err);
+    }
+    items[r.id] = out;
+  });
+  var res = { bulan: ym, dipindai: nowStr_(), items: items };
+  cachePutBig_(key, JSON.stringify(res));
+  return res;
+}
+
+/** Folder 04_SIAP_TAYANG milik baris ini, atau null (alasannya ditulis ke out.note). */
+function feedSiapFolder_(url, kode, memo, out) {
+  var folder = null, fid = driveFolderIdDari_(url);
+  if (fid) {
+    try { folder = DriveApp.getFolderById(fid); } catch (err) { out.note = 'Link folder di Sheet tidak bisa dibuka.'; }
+  }
+  if (!folder && kode) {
+    if (memo[kode] === undefined) {
+      memo[kode] = null;
+      var it = DriveApp.searchFolders('title contains "' + kode + '" and trashed = false');
+      while (it.hasNext()) {
+        var f = it.next(), n = f.getName();
+        if (n === kode || n.indexOf(kode + '_') === 0) { memo[kode] = f; break; }
+      }
+    }
+    folder = memo[kode];
+    if (folder) { out.cariKode = true; out.note = ''; }
+  }
+  if (!folder) {
+    if (!out.note) out.note = kode ? 'Folder konten ' + kode + ' tidak ditemukan di Drive.' : 'Belum ada kode K-JPR atau link folder.';
+    return null;
+  }
+  out.folder = folder.getName();
+  if (folder.getName() === '04_SIAP_TAYANG') return folder;
+  var s = folder.getFoldersByName('04_SIAP_TAYANG');
+  if (s.hasNext()) return s.next();
+  out.note = 'Folder konten belum punya 04_SIAP_TAYANG/ (struktur lama sebelum Nov 2026).';
+  return null;
+}
+
+function feedFiles_(parent, subName, re) {
+  var out = [], fit = parent.getFoldersByName(subName);
+  while (fit.hasNext()) {
+    var it = fit.next().getFiles();
+    while (it.hasNext()) { var f = it.next(); if (re.test(f.getName())) out.push(f); }
+  }
+  return out;
+}
+function feedTerbaru_(files) {
+  files.sort(function (a, b) { return b.getLastUpdated() - a.getLastUpdated(); });
+  return files[0] || null;
+}
+
+/** Aturan: ① cover 9:16 di video/ (cover_*1080x1920*), ② slide 1 carousel (*_slide01 / 01.png). Yang terbaru menang. */
+function feedPilihThumb_(siap) {
+  var aturan = 'cover', sub = 'video';
+  var f = feedTerbaru_(feedFiles_(siap, 'video', /^cover_.*1080x1920.*\.(png|jpe?g)$/i));
+  if (!f) {
+    aturan = 'slide1'; sub = 'carousel';
+    f = feedTerbaru_(feedFiles_(siap, 'carousel', /((^|[_-])slide0?1|^0?1)\.(png|jpe?g)$/i));
+  }
+  if (!f) return null;
+  return { id: f.getId(), nama: f.getName(), path: '04_SIAP_TAYANG/' + sub + '/' + f.getName(), aturan: aturan, diubah: f.getLastUpdated().getTime() };
+}
+
+/** caption_* versi tertinggi di caption/; baris Reels mendahulukan file "-reels_" kalau ada. */
+function feedPilihCaption_(siap, format) {
+  var files = feedFiles_(siap, 'caption', /^caption_.*\.(md|txt)$/i);
+  if (!files.length) return null;
+  if (/reels|video/i.test(format || '')) {
+    var reels = files.filter(function (f) { return /-reels_/i.test(f.getName()); });
+    if (reels.length) files = reels;
+  }
+  var versi = function (n) { var m = String(n).match(/_v(\d+)\.(md|txt)$/i); return m ? +m[1] : 0; };
+  files.sort(function (a, b) { return (versi(b.getName()) - versi(a.getName())) || (b.getLastUpdated() - a.getLastUpdated()); });
+  var f = files[0], p = parseCaption_(f.getBlob().getDataAsString('UTF-8'));
+  return { nama: f.getName(), bagian: p.bagian, teks: p.teks.slice(0, FEED_CAP_MAX_), panjang: p.teks.length };
+}
+
+/**
+ * Ambil teks caption untuk Facebook dari file caption yang formatnya beragam
+ * (judul "## Facebook", "=== CAPTION FACEBOOK ===", garis ===== di atas-bawah judul, blok ```).
+ * Urutan bagian: Facebook → Instagram → "caption utama" → "opsi caption" → bagian terpanjang.
+ * Baris label suara AI dibuang (caption tidak memakai label AI, PROTOCOL.md §3.5).
+ */
+function parseCaption_(t) {
+  t = String(t || '').replace(/\r/g, '').replace(/^﻿/, '').replace(/```[a-z]*\n([\s\S]*?)```/g, '$1');
+  var L = t.split('\n'), secs = [], cur = { h: '', b: [] };
+  var bar = function (l) { return /^\s*[=\-_]{5,}\s*$/.test(l); };
+  for (var i = 0; i < L.length; i++) {
+    var l = L[i];
+    if (bar(l) && i + 2 < L.length && bar(L[i + 2]) && L[i + 1].trim()) { secs.push(cur); cur = { h: L[i + 1], b: [] }; i += 2; continue; }
+    if (/^\s*(#{1,4}\s|===.*===\s*$)/.test(l)) { secs.push(cur); cur = { h: l, b: [] }; continue; }
+    if (/^\s*-{3,}\s*$/.test(l)) { secs.push(cur); cur = { h: '', b: [] }; continue; }
+    cur.b.push(l);
+  }
+  secs.push(cur);
+  var body = function (s) { return s.b.join('\n').trim(); };
+  var pick = null, keys = ['facebook', 'instagram', 'caption utama', 'opsi caption'];
+  for (var k = 0; k < keys.length && !pick; k++) {
+    for (var j = 0; j < secs.length; j++) {
+      var h = secs[j].h.toLowerCase();
+      if (h.indexOf(keys[k]) !== -1 && body(secs[j]).length > 80 && !/^[#=\s]*tiktok/.test(h)) { pick = secs[j]; break; }
+    }
+  }
+  if (!pick) pick = secs.reduce(function (a, b) { return body(b).length > body(a).length ? b : a; });
+  var teks = body(pick).split('\n').filter(function (x) { return !/^\s*(Narasi|Suara|Voice)\b.*\bAI\b/i.test(x); }).join('\n');
+  teks = teks.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
+  return { teks: teks, bagian: pick.h.replace(/^[\s#=]+|[\s#=]+$/g, '').replace(/\\/g, '') };
+}
+
+/** Thumbnail kecil (lebar ±360 px) sebagai data URI. Hanya untuk file yang terpilih di hasil pindai bulan itu. */
+function readThumb_(ym, fileId) {
+  var feed = readFeed_(ym, false), t = null;
+  for (var k in feed.items) {
+    var x = feed.items[k].thumb;
+    if (x && x.id === fileId) { t = x; break; }
+  }
+  if (!t) throw aksesDitolak_('file ini bukan thumbnail konten bulan ' + ym + '.');
+  var cache = CacheService.getScriptCache(), key = 'thumb_v1_' + fileId + '_' + t.diubah;
+  var hit = cache.get(key);
+  if (hit) return { id: fileId, img: hit };
+  var img = '';
+  try {
+    var auth = { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+    var meta = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?fields=thumbnailLink', auth).getContentText());
+    if (meta.thumbnailLink) {
+      var res = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=w360'), auth);
+      if (res.getResponseCode() === 200) {
+        var blob = res.getBlob();
+        img = 'data:' + (blob.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
+      }
+    }
+  } catch (err) { Logger.log('thumbnailLink gagal: ' + err); }
+  if (!img) {
+    // cadangan: thumbnail bawaan DriveApp (lebih kecil, tapi selalu tersedia untuk gambar)
+    var tb = DriveApp.getFileById(fileId).getThumbnail();
+    if (tb) img = 'data:' + (tb.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(tb.getBytes());
+  }
+  if (img && img.length < 95000) cache.put(key, img, FEED_CACHE_SEC_);
+  return { id: fileId, img: img };
 }
