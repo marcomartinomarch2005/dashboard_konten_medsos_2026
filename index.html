@@ -2976,7 +2976,7 @@ function renderCalPanel(rows) {
 // Rasio grid TikTok, rasio gambar & potongan caption FB adalah perkiraan, belum diverifikasi di aplikasinya.
 let calMode = 'cal';
 try { if (localStorage.getItem('dashboard_calmode') === 'feed') calMode = 'feed'; } catch (e) {}
-const FD = { ym: '', data: null, loading: false, error: '', plat: 'ig', groups: { posted: true, sched: true, prod: true }, sel: null, open: {}, thumbs: {}, queue: [], busy: 0 };
+const FD = { ym: '', data: null, loading: false, error: '', plat: 'ig', groups: { posted: true, sched: true, prod: true }, sel: null, open: {}, thumbs: {}, queue: [], busy: 0, arsip: null };
 try { const p = localStorage.getItem('dashboard_feedplat'); if (p) FD.plat = p; } catch (e) {}
 const FD_PLAT = {
   ig: { key: 'Instagram', name: 'Instagram', cols: 3, g: 4 / 3, crop: 'grid 3:4' },
@@ -3209,6 +3209,7 @@ function renderFeedPanel(list) {
   } else {
     h += `<div class="fd-box warn"><div class="lbl">Belum ada cover</div>${x.note ? esc(x.note) :
       'Di <code>04_SIAP_TAYANG/</code> belum ada <code>video/cover_*1080x1920*</code> atau <code>carousel/*slide01*</code> / <code>01.png</code>.'}</div>`;
+    h += fdArsipBox(r);
   }
   if (fb) {
     if (x.cap) {
@@ -3232,6 +3233,52 @@ function renderFeedPanel(list) {
       ${r.drive_folder ? `<a href="${esc(r.drive_folder)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">📂 Buka Folder</a>` : ''}
     </div></div>`;
   panel.innerHTML = h;
+}
+
+// ── ARSIP DARI REPLIZ ─────────────────────────────────────
+// Konten yang tayang lewat Repliz tanpa pernah diunggah ke Drive: backend mengunduh media + caption
+// dari postingan live, menyimpannya ke 01_KONTEN/.../04_SIAP_TAYANG/, lalu mengisi link folder & kode
+// (AGENTS.md §6, pengecualian tulis 16 Des 2026). Hanya admin/editor; tiap klik dikonfirmasi dulu.
+const FD_ARSIP_PF = ['instagram', 'facebook', 'tiktok', 'youtube'];
+function fdArsipLinks(r) {
+  const auto = autoLinks(r), o = {};
+  FD_ARSIP_PF.forEach(k => { const li = linkInfo(r, k, auto); if (li) o[k] = li.url; });
+  return o;
+}
+function fdArsipBox(r) {
+  if (isViewer() || isKontrib()) return '';
+  const links = fdArsipLinks(r), pfs = Object.keys(links);
+  if (!pfs.length) {
+    return r.status === 'Posted' ? `<div class="fd-box"><div class="lbl">Arsipkan dari Repliz</div>
+      <div class="rule">Isi dulu link publikasi (Instagram/Facebook) lewat Edit, supaya postingannya bisa dicari di Repliz.</div></div>` : '';
+  }
+  const busy = FD.arsip === r.recId;
+  return `<div class="fd-box"><div class="lbl">Arsipkan dari Repliz</div>
+    <div class="rule">Ambil media dan caption dari postingan live (${pfs.map(k => PF_LABEL[k]).join(', ')}), simpan ke <code>04_SIAP_TAYANG/</code>${r.drive_folder ? ' di folder konten ini' : ' di folder konten baru'}, lalu isi link folder di Sheet. File yang sudah ada tidak ditimpa.</div>
+    <button class="btn btn-ghost btn-sm" style="margin-top:8px" ${FD.arsip ? 'disabled' : ''} onclick="fdArsip('${r.recId}')">${busy ? '⏳ Mengarsipkan…' : '🗄️ Arsipkan dari Repliz'}</button></div>`;
+}
+async function fdArsip(recId) {
+  const r = allData.find(d => d.recId === recId);
+  if (!r || FD.arsip) return;
+  const links = fdArsipLinks(r), ym = (r.tanggal || '').slice(0, 7);
+  const tujuan = r.drive_folder ? 'folder konten yang sudah tertaut' : `folder baru di 01_KONTEN/${ym.slice(0, 4)}/${ym}_…`;
+  const kodeBaru = /K-JPR-/.test(r.catatan || '') || /K-JPR-/.test(r.recId) ? '' : ' dan kode manual K-JPR baru';
+  if (!confirm(`Arsipkan "${r.judul}" dari Repliz?\n\nMedia dan caption postingan live disimpan ke ${tujuan} (04_SIAP_TAYANG/), lalu link folder${kodeBaru} diisi di Sheet.\nFile yang sudah ada tidak ditimpa. Prosesnya bisa 1–2 menit.`)) return;
+  FD.arsip = recId;
+  renderFeed(FD.ym);
+  try {
+    const res = await atFetch(`&id=${encodeURIComponent(recId)}`, 'ARSIP', { links });
+    if (!res || res.error) throw new Error((res && res.error) || 'Tidak ada respons dari server');
+    const n = (res.files || []).length, g = (res.gagal || []).length;
+    FD.arsip = null;
+    await loadData();
+    if (FD.ym) await loadFeed(FD.ym, true);
+    showToast(`Diarsipkan ke ${res.folder}: ${n} file${g ? `, ${g} tidak tersimpan (lihat LANJUTAN_PRODUKSI.md)` : ''}.`, g && !n ? 'error' : 'success');
+  } catch (e) {
+    FD.arsip = null;
+    showToast('Gagal mengarsipkan: ' + e.message, 'error');
+    if (currentView === 'cal' && calMode === 'feed') renderFeed(FD.ym);
+  }
 }
 
 // ── STATISTIK (Repliz) ────────────────────────────────────

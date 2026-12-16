@@ -610,6 +610,13 @@ function doPost(e) {
     var id = (e.parameter && e.parameter.id) || payload.id || '';
     var fields = payload.fields || {};
 
+    // Arsip Repliz mengunduh media cukup lama: jalan di luar kunci umum, mengunci sendiri bagian yang perlu.
+    if (method === 'ARSIP') {
+      if (roleOf_(email) !== 'penuh') throw aksesDitolak_('hanya admin dan editor yang bisa mengarsipkan konten.');
+      if (!id) return jsonOutput_({ error: 'Missing id untuk arsip' });
+      return jsonOutput_(arsipRepliz_(id, payload.links || {}, email));
+    }
+
     // Kunci supaya dua editor yang menyimpan bersamaan tidak saling geser nomor baris / log.
     var lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -1414,13 +1421,13 @@ function feedTerbaru_(files) {
   return files[0] || null;
 }
 
-/** Aturan: ① cover 9:16 di video/ (cover_*1080x1920*), ② slide 1 carousel (*_slide01 / 01.png). Yang terbaru menang. */
+/** Aturan: ① cover 9:16 di video/ (cover_*1080x1920*, atau cover_*_repliz hasil arsip), ② slide 1 carousel (*_slide01 / 01.png). Yang terbaru menang. */
 function feedPilihThumb_(siap) {
   var aturan = 'cover', sub = 'video';
-  var f = feedTerbaru_(feedFiles_(siap, 'video', /^cover_.*1080x1920.*\.(png|jpe?g)$/i));
+  var f = feedTerbaru_(feedFiles_(siap, 'video', /^cover_.*(1080x1920|_repliz).*\.(png|jpe?g|webp)$/i));
   if (!f) {
     aturan = 'slide1'; sub = 'carousel';
-    f = feedTerbaru_(feedFiles_(siap, 'carousel', /((^|[_-])slide0?1|^0?1)\.(png|jpe?g)$/i));
+    f = feedTerbaru_(feedFiles_(siap, 'carousel', /((^|[_-])slide0?1|^0?1)\.(png|jpe?g|webp)$/i));
   }
   if (!f) return null;
   return { id: f.getId(), nama: f.getName(), path: '04_SIAP_TAYANG/' + sub + '/' + f.getName(), aturan: aturan, diubah: f.getLastUpdated().getTime() };
@@ -1502,4 +1509,256 @@ function readThumb_(ym, fileId) {
   }
   if (img && img.length < 95000) cache.put(key, img, FEED_CACHE_SEC_);
   return { id: fileId, img: img };
+}
+
+// ══════════════════════════════════════════════════════════════
+// ARSIP DARI REPLIZ — tombol "Arsipkan dari Repliz" di panel Feed (16 Des 2026)
+// Untuk konten yang tayang lewat Repliz tanpa pernah diunggah ke Drive. Pengecualian tulis
+// AGENTS.md §6 (disetujui owner 16 Des 2026): HANYA dijalankan per klik admin/editor, hanya
+// MENAMBAH file (tidak pernah menimpa, memindah, menghapus, atau membagikan), lalu mengisi
+// drive_folder_url + kode di kolom catatan.
+//   1. Cari postingan di Repliz lewat link publikasi baris itu (Instagram → Facebook → TikTok → YouTube).
+//   2. Folder: link Sheet → folder ber-kode di Drive → buat baru
+//      01_KONTEN/<tahun>/<YYYY-MM_Bulan>/<kode>_<Nama_Tema>/ (kode manual Mnn berikutnya kalau belum ada).
+//   3. Simpan media + caption ke 04_SIAP_TAYANG/, catat sumbernya di LANJUTAN_PRODUKSI.md.
+// File yang tersimpan adalah versi kompresi platform (bukan master), ditandai akhiran _repliz.
+// ══════════════════════════════════════════════════════════════
+var ARSIP_MAX_BYTES_ = 45 * 1024 * 1024;   // batas aman UrlFetch/DriveApp (50 MB)
+var ARSIP_URUT_ = ['instagram', 'facebook', 'tiktok', 'youtube'];
+var ARSIP_PF_LABEL_ = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube' };
+var BULAN_ID_ = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+var BLN3_ = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
+var ARSIP_STOP_ = ' dan atau di ke yang untuk dari ini itu dengan pada sebelum sudah tapi biar si e ko ';
+
+/** Kunci pembanding URL postingan per platform (bentuk link manual dan link Repliz berbeda). */
+function kunciUrl_(pf, url) {
+  var u = String(url || '').trim(), m;
+  if (pf === 'instagram') { m = u.match(/instagram\.com\/(?:[^\/?#]+\/)?(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i); return m ? 'ig:' + m[1] : ''; }
+  if (pf === 'tiktok') { m = u.match(/\/(?:video|photo)\/(\d+)/); return m ? 'tt:' + m[1] : ''; }
+  if (pf === 'youtube') { m = u.match(/(?:shorts\/|[?&]v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,})/); return m ? 'yt:' + m[1] : ''; }
+  if (pf === 'facebook') {
+    m = u.match(/facebook\.com\/\d+_(\d+)/) || u.match(/\/(?:posts|videos|reel|photos)\/(?:[^\/?#]*\/)?(\d{6,})/) || u.match(/[?&](?:story_fbid|fbid|v)=(\d{6,})/);
+    return m ? 'fb:' + m[1] : '';
+  }
+  return '';
+}
+
+function arsipAkun_() {
+  var res = replizGet_('/account?page=1&limit=100');
+  if (res.code !== 200) throw new Error('Repliz /account gagal (' + res.code + '): ' + (res.body.message || ''));
+  var ids = String(cfg_('REPLIZ_ACCOUNT_IDS') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  var out = {};
+  (res.body.docs || []).forEach(function (a) {
+    if (!a.isConnected || !PF_NAMA_[a.type] || out[a.type]) return;
+    if (ids.length ? ids.indexOf(a._id) !== -1 : /POM di Jayapura/i.test(a.name || '')) out[a.type] = a._id;
+  });
+  return out;
+}
+
+/** Cari postingan Repliz yang kuncinya sama, mulai dari yang terbaru sampai 3 hari sebelum tanggal rencana. */
+function arsipCariKonten_(akunId, pf, kunci, tanggal) {
+  var batas = new Date(new Date((tanggal || '2000-01-01') + 'T00:00:00Z').getTime() - 3 * 864e5);
+  var token = '', hal = 0;
+  while (hal < 10) {
+    var r = replizGet_('/content?accountId=' + akunId + (pf === 'instagram' ? '&type=media' : '') + (token ? '&nextToken=' + encodeURIComponent(token) : ''));
+    if (r.code !== 200) throw new Error(ARSIP_PF_LABEL_[pf] + ': daftar konten Repliz ditolak (' + r.code + ') ' + (r.body.message || ''));
+    var docs = r.body.docs || [], habis = false;
+    for (var i = 0; i < docs.length; i++) {
+      if (kunciUrl_(pf, docs[i].url) === kunci) return docs[i];
+      if (new Date(docs[i].createdAt) < batas) habis = true;
+    }
+    token = r.body.nextToken || '';
+    hal++;
+    if (habis || !token) break;
+  }
+  return null;
+}
+
+/** Folder 01_KONTEN di Drive pemilik (Script Property KONTEN_ROOT_ID, atau dicari lewat nama sekali lalu disimpan). */
+function kontenRoot_() {
+  var props = PropertiesService.getScriptProperties();
+  var fid = String(props.getProperty('KONTEN_ROOT_ID') || '').trim();
+  if (fid) { try { return DriveApp.getFolderById(fid); } catch (err) { Logger.log('KONTEN_ROOT_ID tidak valid: ' + err); } }
+  var it = DriveApp.getFoldersByName('01_KONTEN'), cocok = [];
+  while (it.hasNext()) {
+    var f = it.next(), p = f.getParents();
+    if (!f.isTrashed() && p.hasNext() && p.next().getName() === 'Dashboard') cocok.push(f);
+  }
+  if (cocok.length !== 1) throw new Error('Folder 01_KONTEN tidak bisa dipastikan (' + cocok.length + ' kandidat). Isi Script Property KONTEN_ROOT_ID dengan ID folder 01_KONTEN.');
+  props.setProperty('KONTEN_ROOT_ID', cocok[0].getId());
+  return cocok[0];
+}
+
+function arsipFolderBulan_(ym) {
+  var th = subfolder_(kontenRoot_(), ym.slice(0, 4));
+  var it = th.getFolders();
+  while (it.hasNext()) { var f = it.next(); if (f.getName().indexOf(ym + '_') === 0) return f; }
+  return th.createFolder(ym + '_' + BULAN_ID_[+ym.slice(5, 7) - 1]);
+}
+
+/** Kode manual berikutnya K-JPR-YYYY-MM-Mnn (PROTOCOL.md §2), dari Sheet dan nama folder bulan itu. */
+function arsipKodeBaru_(ym, rows, bulan) {
+  var pre = 'K-JPR-' + ym + '-M', re = new RegExp(pre.replace(/-/g, '\\-') + '(\\d+)', 'g'), maks = 0;
+  var cek = function (s) { String(s || '').replace(re, function (_, n) { maks = Math.max(maks, +n); return _; }); };
+  rows.forEach(function (r) { cek(r.id); cek(r.fields.catatan); cek(r.fields.drive_folder_url); });
+  var it = bulan.getFolders();
+  while (it.hasNext()) cek(it.next().getName());
+  var n = maks + 1;
+  return pre + (n < 10 ? '0' + n : n);
+}
+
+function arsipKata_(judul) {
+  return String(judul || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+}
+function arsipSlug_(judul) {
+  var k = arsipKata_(judul).map(function (w) { return w.toLowerCase(); });
+  var isi = k.filter(function (w) { return ARSIP_STOP_.indexOf(' ' + w + ' ') === -1; });
+  return (isi.length >= 2 ? isi : k).slice(0, 5).join('-') || 'konten';
+}
+function arsipNamaTema_(judul) {
+  return arsipKata_(judul).slice(0, 6).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join('_') || 'Konten';
+}
+
+function arsipExt_(blob, url, cadangan) {
+  var ct = String(blob.getContentType() || '').toLowerCase();
+  if (/jpe?g/.test(ct)) return 'jpg';
+  if (/png/.test(ct)) return 'png';
+  if (/webp/.test(ct)) return 'webp';
+  if (/mp4|quicktime/.test(ct)) return 'mp4';
+  var m = String(url || '').split('?')[0].match(/\.(jpe?g|png|webp|mp4|mov)$/i);
+  return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : cadangan;
+}
+
+/** Unduh satu file media; null + alasan di `gagal` kalau terlalu besar atau ditolak. */
+function arsipUnduh_(url, gagal, label) {
+  if (!url) return null;
+  try {
+    var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+    if (res.getResponseCode() !== 200) { gagal.push(label + ': unduhan ditolak (HTTP ' + res.getResponseCode() + ')'); return null; }
+    var blob = res.getBlob();
+    if (blob.getBytes().length > ARSIP_MAX_BYTES_) { gagal.push(label + ': lebih dari 45 MB, hanya link yang dicatat'); return null; }
+    return blob;
+  } catch (err) {
+    gagal.push(label + ': ' + String(err.message || err).slice(0, 120));
+    return null;
+  }
+}
+
+/** Simpan blob ke subfolder; file bernama sama tidak ditimpa. */
+function arsipSimpan_(siap, sub, nama, blob, hasil) {
+  var folder = subfolder_(siap, sub);
+  if (folder.getFilesByName(nama).hasNext()) { hasil.lewati.push(sub + '/' + nama + ' (sudah ada)'); return; }
+  folder.createFile(blob.setName(nama));
+  hasil.files.push(sub + '/' + nama);
+}
+
+function arsipRepliz_(id, linksBrowser, email) {
+  var rows = readAllRows_(), row = null;
+  for (var i = 0; i < rows.length; i++) if (rows[i].id === String(id)) { row = rows[i]; break; }
+  if (!row) throw new Error('Record ' + id + ' tidak ditemukan');
+  var f = row.fields, tanggal = String(f.tanggal || ''), ym = tanggal.slice(0, 7);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal konten belum diisi.');
+
+  // 1. link kandidat per platform: isian manual di Sheet + link yang terlihat di dashboard (termasuk link otomatis)
+  var links = {};
+  String(f.link_publikasi || '').split(/\r?\n/).forEach(function (line) {
+    var j = line.indexOf(':'); if (j < 1) return;
+    var k = PF_NAMA_[line.slice(0, j).trim().toLowerCase()], u = line.slice(j + 1).trim();
+    if (k && /^https?:\/\//i.test(u)) links[k] = u;
+  });
+  Object.keys(linksBrowser || {}).forEach(function (k) {
+    var u = String(linksBrowser[k] || '').trim();
+    if (PF_NAMA_[k] && !links[k] && /^https?:\/\//i.test(u)) links[k] = u;
+  });
+  var kandidat = ARSIP_URUT_.filter(function (pf) { return links[pf] && kunciUrl_(pf, links[pf]); });
+  if (!kandidat.length) throw new Error('Belum ada link publikasi Instagram/Facebook/TikTok/YouTube yang bisa dikenali untuk konten ini.');
+
+  var akun = arsipAkun_(), doc = null, pf = '', catatanCari = [];
+  for (i = 0; i < kandidat.length && !doc; i++) {
+    pf = kandidat[i];
+    if (!akun[pf]) { catatanCari.push(ARSIP_PF_LABEL_[pf] + ': akun belum tersambung di Repliz'); continue; }
+    doc = arsipCariKonten_(akun[pf], pf, kunciUrl_(pf, links[pf]), tanggal);
+    if (!doc) catatanCari.push(ARSIP_PF_LABEL_[pf] + ': postingan tidak ditemukan di Repliz');
+  }
+  if (!doc) throw new Error('Postingan tidak ditemukan di Repliz. ' + catatanCari.join('; '));
+
+  // 2. folder konten (dikunci supaya dua klik bersamaan tidak memakai kode Mnn yang sama)
+  var kode = (String(row.id).match(FEED_KODE_RE_) || String(f.catatan || '').match(FEED_KODE_RE_) || [''])[0];
+  var kodeBaru = false, folder = null, folderBaru = false;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var fid = driveFolderIdDari_(f.drive_folder_url);
+    if (fid) { try { folder = DriveApp.getFolderById(fid); } catch (err) { folder = null; } }
+    if (folder && folder.getName() === '04_SIAP_TAYANG') { var par = folder.getParents(); folder = par.hasNext() ? par.next() : folder; }
+    if (!folder && kode) {
+      var it = DriveApp.searchFolders('title contains "' + kode + '" and trashed = false');
+      while (it.hasNext()) { var c = it.next(), n = c.getName(); if (n === kode || n.indexOf(kode + '_') === 0) { folder = c; break; } }
+    }
+    if (!folder) {
+      var bulan = arsipFolderBulan_(ym);
+      if (!kode) { kode = arsipKodeBaru_(ym, rows, bulan); kodeBaru = true; }
+      folder = bulan.createFolder(kode + '_' + arsipNamaTema_(f.judul));
+      folderBaru = true;
+    }
+    var siap = subfolder_(folder, '04_SIAP_TAYANG');
+  } finally {
+    lock.releaseLock();
+  }
+
+  // 3. media + caption
+  var slug = arsipSlug_(f.judul), d = tanggal.split('-');
+  var tglPendek = d[2] + BLN3_[+d[1] - 1] + d[0], tglAngka = d[2] + d[1] + d[0];
+  var fmt = /reels/i.test(f.format || '') ? 'reels' : 'video';
+  var hasil = { files: [], lewati: [], gagal: [] }, medias = doc.medias || [];
+  if (doc.type === 'video' && medias.length === 1) {
+    var m = medias[0];
+    var vid = arsipUnduh_(m.url, hasil.gagal, 'video');
+    if (vid) arsipSimpan_(siap, 'video', slug + '_' + fmt + '_' + tglAngka + '_repliz.' + arsipExt_(vid, m.url, 'mp4'), vid, hasil);
+    else if (!m.url) hasil.gagal.push('video: ' + ARSIP_PF_LABEL_[pf] + ' tidak memberi file video lewat Repliz, hanya cover');
+    var cov = arsipUnduh_(m.thumbnail, hasil.gagal, 'cover');
+    if (cov) arsipSimpan_(siap, 'video', 'cover_' + slug + '_repliz.' + arsipExt_(cov, m.thumbnail, 'jpg'), cov, hasil);
+  } else {
+    medias.forEach(function (m, k) {
+      var no = (k + 1 < 10 ? '0' : '') + (k + 1), src = m.url || m.thumbnail;
+      var b = arsipUnduh_(src, hasil.gagal, 'slide ' + no);
+      if (b) arsipSimpan_(siap, 'carousel', slug + '_slide' + no + '.' + arsipExt_(b, src, m.type === 'video' ? 'mp4' : 'jpg'), b, hasil);
+    });
+  }
+  var teks = String(doc.description || doc.title || '').trim();
+  if (teks) {
+    var judulBagian = pf === 'instagram' ? 'Instagram & Facebook' : ARSIP_PF_LABEL_[pf];
+    var capBlob = Utilities.newBlob('## ' + judulBagian + '\n\n' + teks + '\n', 'text/plain');
+    arsipSimpan_(siap, 'caption', 'caption_' + slug + (fmt === 'reels' && doc.type === 'video' ? '-reels' : '') + '_' + tglPendek + '_repliz.txt', capBlob, hasil);
+  }
+
+  // 4. catatan sumber di LANJUTAN_PRODUKSI.md (ditambahkan di bawah kalau sudah ada)
+  var waktuTayang = Utilities.formatDate(new Date(doc.createdAt), TZ_WIT, 'yyyy-MM-dd HH:mm');
+  var blok = '## Arsip dari Repliz — ' + nowStr_() + ' (' + email + ')\n\n'
+    + '- Sumber: ' + ARSIP_PF_LABEL_[pf] + ' ' + (doc.url || links[pf]) + ' (tayang ' + waktuTayang + ' WIT)\n'
+    + '- File disimpan:\n' + (hasil.files.length ? hasil.files.map(function (x) { return '  - `04_SIAP_TAYANG/' + x + '`'; }).join('\n') : '  - (tidak ada)') + '\n'
+    + (hasil.lewati.length ? '- Dilewati: ' + hasil.lewati.join('; ') + '\n' : '')
+    + (hasil.gagal.length ? '- Tidak tersimpan: ' + hasil.gagal.join('; ') + '\n' : '')
+    + '- Catatan: file adalah versi kompresi platform yang diambil lewat Repliz, bukan master produksi. Persetujuan konten tidak tercatat di sini.\n';
+  var lp = folder.getFilesByName('LANJUTAN_PRODUKSI.md');
+  if (lp.hasNext()) { var lf = lp.next(); lf.setContent(lf.getBlob().getDataAsString('UTF-8').replace(/\s*$/, '') + '\n\n' + blok); }
+  else folder.createFile('LANJUTAN_PRODUKSI.md', '# LANJUTAN_PRODUKSI — ' + kode + '\n\n**Judul:** ' + f.judul + '\n**Tanggal rencana:** ' + tanggal + '\n**Status:** sudah tayang; folder dibuat otomatis dari arsip Repliz.\n\n' + blok, MimeType.PLAIN_TEXT);
+
+  // 5. tautkan ke Sheet (kode di awal catatan, link folder) lewat updateRecord_ supaya audit & log tetap jalan
+  var ubah = {}, catatan = String(f.catatan || '');
+  if (catatan.indexOf(kode) === -1) ubah.catatan = kode + (catatan ? ' - ' + catatan : ' - Diarsipkan dari Repliz');
+  if (driveFolderIdDari_(f.drive_folder_url) !== folder.getId()) ubah.drive_folder_url = folder.getUrl();
+  if (Object.keys(ubah).length) {
+    lock.waitLock(20000);
+    try { updateRecord_(row.id, ubah, email, 'penuh'); } finally { lock.releaseLock(); }
+  }
+  writeLog_(email, 'arsip repliz', row.id, f.judul, 'Sumber ' + ARSIP_PF_LABEL_[pf] + ' ' + (doc.url || '') + '\nFolder ' + folder.getName() + '\n' + hasil.files.join('\n'), { silent: true });
+  CacheService.getScriptCache().remove('feed_v1_' + ym + '_n');   // paksa Feed memindai ulang bulan ini
+
+  return {
+    id: row.id, kode: kode, kodeBaru: kodeBaru, folder: folder.getName(), folderBaru: folderBaru, url: folder.getUrl(),
+    sumber: { platform: pf, url: doc.url || links[pf], tayang: waktuTayang },
+    files: hasil.files, lewati: hasil.lewati, gagal: hasil.gagal, fields: ubah
+  };
 }

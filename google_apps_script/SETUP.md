@@ -424,6 +424,26 @@ Aktivasi: tempel `Code.gs` terbaru → **Deploy → Manage deployments → ✏�
 
 ---
 
+## 15. Arsipkan dari Repliz (16 Des 2026)
+
+Untuk konten yang tayang lewat Repliz tanpa pernah diunggah ke Drive (pengecualian tulis AGENTS.md §6). Di mode Feed, panel konten yang **belum punya cover** dan punya link publikasi menampilkan tombol **🗄️ Arsipkan dari Repliz** (hanya admin dan editor). Setelah dikonfirmasi, `POST _method=ARSIP` → `arsipRepliz_`:
+
+1. **Cari postingan** di Repliz lewat link publikasi (isian manual di `link_publikasi`, atau link otomatis dari tab statistik), urutan Instagram → Facebook → TikTok → YouTube. Pencarian mundur dari postingan terbaru sampai 3 hari sebelum tanggal rencana (maks 10 halaman).
+2. **Folder**: folder di `drive_folder_url` (kalau yang tertaut `04_SIAP_TAYANG`, dipakai induknya) → folder ber-kode K-JPR di Drive → folder baru `01_KONTEN/YYYY/YYYY-MM_Bulan/<kode>_<Nama_Tema>/`. Baris tanpa kode mendapat kode manual `K-JPR-YYYY-MM-Mnn` berikutnya (nomor terbesar di Sheet dan nama folder bulan itu + 1).
+3. **File** di `04_SIAP_TAYANG/` (nama yang sudah ada dilewati, tidak ditimpa):
+   - video → `video/<slug>_<reels|video>_<ddmmyyyy>_repliz.mp4` + `video/cover_<slug>_repliz.jpg` (dipakai Feed sebagai cover);
+   - carousel/foto → `carousel/<slug>_slide01.jpg`, `slide02`, …;
+   - caption → `caption/caption_<slug>[-reels]_<ddmmmyyyy>_repliz.txt` dengan judul bagian `## Instagram & Facebook`.
+   File di atas 45 MB atau yang gagal diunduh hanya dicatat. TikTok dan YouTube lewat Repliz hanya memberi cover kecil (tanpa file video), jadi Instagram/Facebook selalu didahulukan.
+4. **Catatan**: `LANJUTAN_PRODUKSI.md` di folder konten ditambah blok sumber (permalink, jam tayang WIT, daftar file, yang gagal).
+5. **Sheet**: kode di awal `catatan` dan `drive_folder_url` diisi lewat `updateRecord_` (kolom audit + `log_aktivitas` aksi `ubah`), lalu log `arsip repliz` berisi daftar file. Cache Feed bulan itu dibuang supaya cover langsung muncul.
+
+Folder induk: Script Property `KONTEN_ROOT_ID` (ID folder `01_KONTEN`). Kalau kosong, dicari otomatis sekali (folder `01_KONTEN` di bawah `Dashboard`) lalu disimpan. Kalau ketemu lebih dari satu, isi manual.
+
+Aktivasi: tempel `Code.gs` terbaru → **Deploy → Manage deployments → ✏️ → New version → Deploy**, lalu push `index.html`. Izin Drive (tulis) dan UrlFetch sudah dipakai fitur upload kontributor dan sinkron Repliz.
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:
