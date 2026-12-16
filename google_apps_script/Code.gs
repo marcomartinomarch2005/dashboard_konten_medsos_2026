@@ -1067,8 +1067,9 @@ function harian_(platform, s) {
 }
 
 // --- Pencocokan postingan ↔ baris kalender (kode K-JPR) ---
-// Kandidat: platform cocok, tayang di tanggal rencana atau H+1, dan judul kalender berbagi kata dengan caption.
-// Kolom kode_manual di tab statistik selalu menang (isi untuk mengoreksi pencocokan otomatis).
+// Urutan: (1) kode_manual di tab statistik selalu menang; (2) URL postingan sama dengan salah satu
+// link di kolom link_publikasi baris kalender (tanpa syarat tanggal/caption); (3) tebakan caption:
+// platform cocok, tayang di tanggal rencana atau H+1, dan judul kalender berbagi kata dengan caption.
 var STOP_ = ' yang dan untuk dengan dari pada atau sudah belum kalau bukan dulu juga tidak tema kamu kita kitorang lebih saat ini itu ';
 function kata_(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/)
@@ -1085,7 +1086,28 @@ function kodeDari_(row) {
   return oleh && isKontributor_(oleh) ? 'U-' + String(row.id).slice(0, 8) : '';
 }
 var PF_NAMA_ = { instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok', youtube: 'youtube' };
+/** Link per platform dari kolom link_publikasi ("Instagram: https://..." satu baris per platform). */
+function linkPublikasi_(f) {
+  var links = {};
+  String((f && f.link_publikasi) || '').split(/\r?\n/).forEach(function (line) {
+    var j = line.indexOf(':'); if (j < 1) return;
+    var k = PF_NAMA_[line.slice(0, j).trim().toLowerCase()], u = line.slice(j + 1).trim();
+    if (k && /^https?:\/\//i.test(u)) links[k] = u;
+  });
+  return links;
+}
 function cocokkan_(posts, rows) {
+  // (2) cocok pasti lewat URL: kunci URL (ig:/fb:/tt:/yt:) → kode baris kalender
+  var lewatLink = {};
+  rows.forEach(function (r) {
+    var kode = kodeDari_(r);
+    if (!kode) return;
+    var links = linkPublikasi_(r.fields);
+    Object.keys(links).forEach(function (pf) {
+      var kunci = kunciUrl_(pf, links[pf]);
+      if (kunci && !lewatLink[kunci]) lewatLink[kunci] = kode;
+    });
+  });
   var kandidat = [];
   rows.forEach(function (r) {
     var kode = kodeDari_(r), f = r.fields;
@@ -1108,6 +1130,13 @@ function cocokkan_(posts, rows) {
   var pakai = {}, pakaiSlot = {};
   posts.forEach(function (p, i) {
     if (p.kode_manual) { pakai[i] = p.kode_manual; pakaiSlot[p.kode_manual + '|' + p.platform] = true; }
+  });
+  posts.forEach(function (p, i) {
+    var kode = lewatLink[kunciUrl_(p.platform, p.url)];
+    if (pakai[i] === undefined && kode && !pakaiSlot[kode + '|' + p.platform]) {
+      pakai[i] = kode;
+      pakaiSlot[kode + '|' + p.platform] = true;
+    }
   });
   kandidat.forEach(function (k) {
     var slot = k.kode + '|' + posts[k.i].platform;
@@ -1661,12 +1690,7 @@ function arsipRepliz_(id, linksBrowser, email) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal konten belum diisi.');
 
   // 1. link kandidat per platform: isian manual di Sheet + link yang terlihat di dashboard (termasuk link otomatis)
-  var links = {};
-  String(f.link_publikasi || '').split(/\r?\n/).forEach(function (line) {
-    var j = line.indexOf(':'); if (j < 1) return;
-    var k = PF_NAMA_[line.slice(0, j).trim().toLowerCase()], u = line.slice(j + 1).trim();
-    if (k && /^https?:\/\//i.test(u)) links[k] = u;
-  });
+  var links = linkPublikasi_(f);
   Object.keys(linksBrowser || {}).forEach(function (k) {
     var u = String(linksBrowser[k] || '').trim();
     if (PF_NAMA_[k] && !links[k] && /^https?:\/\//i.test(u)) links[k] = u;

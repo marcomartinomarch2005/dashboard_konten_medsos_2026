@@ -175,9 +175,12 @@ menyimpannya ke tiga tab baru di Sheet yang sama, lalu dashboard membacanya lewa
    URL tetap sama, jadi `index.html` tidak perlu diubah.
 
 **Catatan:**
-- Postingan dicocokkan ke baris kalender kalau platform sama, tayang di tanggal rencana atau H+1, dan
+- Postingan dicocokkan ke baris kalender dengan urutan: (1) `kode_manual`; (2) URL postingan sama dengan
+  link di kolom `link_publikasi` baris kalender (dibandingkan per platform lewat ID postingan, tanpa syarat
+  tanggal atau caption; sejak 16 Des 2026); (3) platform sama, tayang di tanggal rencana atau H+1, dan
   judul kalender berbagi kata dengan caption. Postingan lain tampil sebagai "di luar kalender".
-  Koreksi lewat kolom `kode_manual` di tab `statistik` (nilainya dipertahankan saat sinkron berikutnya).
+  Cara termudah mencegah salah cocok: isi `link_publikasi` setelah konten tayang. Koreksi lain lewat kolom
+  `kode_manual` di tab `statistik` (nilainya dipertahankan saat sinkron berikutnya).
 - Kalau satu postingan gagal diambil (mis. izin FB), angka terakhir yang sudah tersimpan tidak ditimpa nol.
 - Angka IG/FB baru stabil ±24 jam setelah tayang; Repliz menyimpan cache statistik 15 menit.
 
