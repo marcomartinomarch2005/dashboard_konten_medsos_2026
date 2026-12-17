@@ -447,6 +447,21 @@ Aktivasi: tempel `Code.gs` terbaru → **Deploy → Manage deployments → ✏�
 
 ---
 
+## 16. Agenda Setting bulanan (percontohan Desember 2026)
+
+Gunakan dua tab di spreadsheet kalender yang sama. Pertahankan urutan header dan format teks biasa untuk bulan, ID dan stempel waktu.
+
+- `agenda_setting` menyimpan satu baris per agenda prioritas. Urutannya `id_agenda, bulan, nomor, judul, deskripsi, framing, dokumen_url, halaman, tema, pesan_kunci, hari_besar, dibuat_oleh, dibuat_pada, diubah_oleh, diubah_pada`.
+- `agenda_konten` menyimpan satu baris per pasangan unik. Urutannya `id_agenda, id_konten, peran, dibuat_oleh, dibuat_pada`. Ambil ID permanen dari kolom A kalender. Peran yang tersedia adalah Utama, Pendamping, Pembuka dan Penutup.
+
+Untuk bulan berikutnya, salin PDF pusat ke subfolder privat `00_AGENDA_SETTING/` di folder bulan. Catat link Drive PDF dan halaman tiap poin. Gunakan ID seperti `AGS-2026-12-01` dan bulan `2026-12`. Isi tema, pesan kunci dan hari besar pada satu baris bulan tersebut, satu pesan atau tanggal per baris teks. Cocokkan hasil ekstraksi dengan PDF dan periksa revisi sebelum memasukkan data melalui konektor Sheets. Pertahankan ID saat mengubah uraian. Catat perubahan di log aktivitas.
+
+Setelah memperbarui deployment Web App yang sama dengan Code.gs terbaru, buka Agenda Setting dan pilih bulan. Admin/editor dapat menambah, menghubungkan dan melepas konten. Saat menambah, periksa usulan kode manual di catatan terhadap folder bulan karena saran hanya membaca kalender. Viewer hanya membaca. Kontributor tidak mendapat data agenda. GET `action=agenda&bulan=YYYY-MM` membaca daftar. POST `_method=AGENDA` memproses `link`, `unlink` atau `create` dengan kunci dan audit yang sama seperti kalender.
+
+Satu publikasi berstatus Posted dengan tautan platform di link_publikasi mencentang satu agenda. Tautan otomatis statistik belum dihitung. Agenda dengan sebagian konten tayang tetap muncul pada filter pekerjaan tersisa. Konten hilang tidak dihitung dan relasinya dapat dilepas. Cetak laporan mencakup semua agenda bulan terpilih dan tautan bukti, termasuk ketika memakai filter. Perbarui untuk membaca ulang Sheet.
+
+---
+
 ## Setelah semua langkah di atas selesai
 
 Kasih tahu Claude Code / AI sesi berikutnya. Yang perlu di-update di kode:

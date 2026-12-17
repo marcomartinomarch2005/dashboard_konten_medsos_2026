@@ -559,6 +559,7 @@ function doGet(e) {
     var role = roleOf_(email);
     var action = e.parameter && e.parameter.action;
 
+    if (action === 'agenda') return jsonOutput_(readAgenda_(String(e.parameter.bulan || ''), role));
     if (action === 'stats') return jsonOutput_(readStats_(email));  // kontributor: hanya kontennya sendiri
     if (action === 'users') {
       if (!isAdmin_(email)) return jsonOutput_({ error: 'Akses ditolak: hanya admin yang bisa mengelola pengguna.' });
@@ -624,6 +625,7 @@ function doPost(e) {
       var role = roleOf_(email);
       if (method === 'USER') return jsonOutput_(kelolaPengguna_(email, payload));
       if (role === 'viewer') throw aksesDitolak_('akun viewer hanya bisa melihat, tidak bisa mengubah data.');
+      if (method === 'AGENDA') return jsonOutput_(writeAgenda_(payload, email, role));
       if (method === 'POST') {
         return jsonOutput_(createRecord_(fields, email, role));
       } else if (method === 'UPLOAD') {
@@ -1785,4 +1787,92 @@ function arsipRepliz_(id, linksBrowser, email) {
     sumber: { platform: pf, url: doc.url || links[pf], tayang: waktuTayang },
     files: hasil.files, lewati: hasil.lewati, gagal: hasil.gagal, fields: ubah
   };
+}
+
+
+// Agenda Setting (§16). Relasi tetap mengikuti ID konten saat tanggal tayang berubah.
+function agendaData_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID_());
+  function table(name, columns) {
+    var sh = ss.getSheetByName(name);
+    if (!sh) throw new Error('Tab ' + name + ' belum tersedia.');
+    var rows = sh.getDataRange().getDisplayValues();
+    var header = rows.shift() || [];
+    if (header.slice(0, columns.length).join('|') !== columns.join('|'))
+      throw new Error('Periksa urutan kolom ' + name + ' di SETUP §16.');
+    return { sheet: sh, rows: rows };
+  }
+  var master = table('agenda_setting', ['id_agenda','bulan','nomor','judul','deskripsi','framing','dokumen_url','halaman','tema','pesan_kunci','hari_besar']);
+  var links = table('agenda_konten', ['id_agenda','id_konten','peran','dibuat_oleh','dibuat_pada']);
+  return { master: master.rows, links: links };
+}
+
+function readAgenda_(ym, role) {
+  if (role !== 'penuh' && role !== 'viewer') throw aksesDitolak_('agenda hanya untuk tim internal.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Pilih bulan agenda.');
+  var data = agendaData_(), seen = Object.create(null);
+  var out = { bulan: ym, items: [] };
+  data.master.forEach(function (r) {
+    if (r[1] !== ym) return;
+    if (!r[0] || seen[r[0]] || !r[3]) throw new Error('ID agenda kosong, ganda, atau judul belum diisi.');
+    seen[r[0]] = true;
+    out.tema = out.tema || r[8];
+    out.pesan = out.pesan || r[9];
+    out.hari = out.hari || r[10];
+    out.pdf = out.pdf || r[6];
+    var links = [], used = Object.create(null);
+    data.links.rows.forEach(function (l) {
+      if (l[0] !== r[0] || !l[1] || used[l[1]]) return;
+      used[l[1]] = true;
+      links.push({id:l[1], peran:l[2]});
+    });
+    out.items.push({ id:r[0], no:r[2], judul:r[3], deskripsi:r[4], framing:r[5], pdf:r[6], halaman:r[7], links:links });
+  });
+  out.items.sort(function (a,b) { return Number(a.no) - Number(b.no); });
+  return out;
+}
+
+// Dipanggil di dalam kunci doPost. Tidak mengubah status atau menghapus konten terkait.
+function writeAgenda_(p, email, role) {
+  if (role !== 'penuh') throw aksesDitolak_('hanya admin dan editor yang bisa mengubah relasi agenda.');
+  var data = agendaData_(), aid = String(p.agenda || ''), id = String(p.id || '');
+  var match = data.master.filter(function (r) { return r[0] === aid; });
+  if (!/^AGS-\d{4}-(0[1-9]|1[0-2])-\d+$/.test(aid) || match.length !== 1 || match[0][1] !== aid.slice(4,11))
+    throw new Error('ID agenda tidak valid atau tidak unik.');
+  var peran = p.peran || 'Utama', sh = data.links.sheet;
+  if (['Utama','Pendamping','Pembuka','Penutup'].indexOf(peran) < 0) throw new Error('Peran konten tidak valid.');
+  var title = match[0][3], rows = data.links.rows;
+  if (p.action === 'unlink') {
+    if (!id) throw new Error('Pilih konten.');
+    for (var i = rows.length-1; i >= 0; i--) {
+      if (rows[i][0] === aid && rows[i][1] === id) {
+        sh.deleteRow(i+2);
+        writeLog_(email, 'lepas agenda', id, title, aid + ' · ' + rows[i][2]);
+      }
+    }
+    return { ok:true };
+  }
+  var created = false;
+  if (p.action === 'create') {
+    var f = p.fields || {};
+    if (!normVal_(f.judul) || !normVal_(f.tanggal) || !normVal_(f.platform)) throw new Error('Lengkapi judul, tanggal, dan platform.');
+    var code = String(f.catatan || '').match(/^K-JPR-\d{4}-(?:0[1-9]|1[0-2])-(?:M\d{2,}|\d{3})\b/);
+    if (!code) throw new Error('Awali catatan dengan kode K-JPR yang valid.');
+    if (readAllRows_().some(function (row) { return kodeDari_(row) === code[0]; }))
+      throw new Error('Kode sudah dipakai. Periksa catatan atau hubungkan konten yang ada.');
+    id = createRecord_(f, email, role).id;
+    created = true;
+  } else if (p.action === 'link') {
+    if (!id || id.charAt(0) === '=' || findRowIndexById_(id) < 2) throw new Error('Konten tidak ditemukan.');
+    if (rows.some(function (r) { return r[0] === aid && r[1] === id; })) return {ok:true, id:id};
+  } else throw new Error('Aksi agenda tidak dikenal.');
+  try {
+    sh.appendRow([aid,id,peran,email,nowStr_()]);
+    SpreadsheetApp.flush();
+  } catch (err) {
+    if (created) return {ok:false, id:id, warning:'Konten sudah tersimpan. Periksa relasinya lalu gunakan Hubungkan bila perlu.'};
+    throw err;
+  }
+  writeLog_(email, 'hubungkan agenda', id, title, aid + ' · ' + peran);
+  return {ok:true, id:id};
 }
