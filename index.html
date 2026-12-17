@@ -2955,6 +2955,7 @@ function agRow(a, i, print) {
     return `<div class="ag-link">
       <div>${r ? `<strong>${esc(r.judul)}</strong><br>${esc(kodeOf(r))} · ${esc(l.peran)} · ${esc(r.tanggal || 'Tanpa tanggal')} · ${esc(statusLabel(r.status))}${r.status==='Posted' && !evidence?' · Bukti belum lengkap':''}` : 'Konten tidak ditemukan. Periksa relasi.'}</div>
       <div class="ag-actions">${evidence}
+      ${!print && /^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/[\w-]+\/?(?:[?#]\S*)?$/.test(r?.drive_folder?.trim()) ? `<a href="${esc(r.drive_folder.trim())}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">📂 Buka Folder</a>` : ''}
       ${editable && r ? `<button class="btn btn-ghost btn-sm" data-ag="edit" data-j="${j}">Edit</button>`:''}
       ${editable ? `<button class="btn btn-ghost btn-sm" data-ag="unlink" data-j="${j}">Lepas</button>`:''}</div></div>`;
   }).join('');
